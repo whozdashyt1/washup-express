@@ -166,6 +166,11 @@
             <div class="flex flex-col items-start gap-1 min-w-0 flex-1">
               <img src="./washup-logo.jpg?v=phone-header-1" alt="WashUp Express Car Wash" class="brand-logo block w-24 h-[54px] object-contain shrink-0" />
               <div id="headerTierLabel" class="w-full text-[10px] leading-tight text-sky-200 truncate">Express Loyalty • 2x Points</div>
+              <div id="pointsProgressLabel" class="w-full text-[9px] leading-tight text-sky-100 truncate"></div>
+              <div class="relative w-full h-1.5 rounded-full bg-slate-950/70 overflow-hidden" aria-label="Lifetime points and available points">
+                <div id="lifetimeProgressFill" class="absolute inset-y-0 left-0 bg-sky-500/60 rounded-full"></div>
+                <div id="availableProgressFill" class="absolute inset-y-0 left-0 bg-[#6BC048] rounded-full"></div>
+              </div>
             </div>
             <div class="text-right shrink-0">
               <div id="headerPoints" class="text-sm font-extrabold text-[#6BC048]">1,420 pts</div>
@@ -214,9 +219,17 @@
           </div>
 
           <div id="staffTickets" class="space-y-2.5"></div>
+          <div id="staffNotifications" class="rounded-xl border border-[var(--card-border)] p-3 space-y-2"></div>
         </div>
 
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="space-y-2 border-b border-[var(--card-border)] pb-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold" data-i18n="shiftRoster">Associate Shift Roster</h3>
+              <span class="text-[10px] text-[var(--muted-foreground)]" data-i18n="shiftDemoOnly">Demo shifts only; no phone numbers are shown.</span>
+            </div>
+            <div id="staffRosterControls" class="flex flex-wrap gap-2"></div>
+          </div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-extrabold" data-i18n="kioskTools">Kiosk Lookup &amp; Visit Logging</h3>
@@ -369,6 +382,59 @@
         simulateWashAssist: "Simulate WashAssist",
         noActiveRequests: "No active requests. Trigger a supply order, bay alert, or special detail from the Customer App!",
         pointsShort: "pts",
+        pointsTotal: "Earned",
+        pointsAvailable: "Available",
+        nextMilestone: "Next milestone",
+        milestoneReached: "All point milestones reached",
+        tierQuick: "Quick Splash",
+        tierShine: "Shine & Go",
+        tierDeluxe: "Deluxe",
+        tierUltimate: "Ultimate",
+        membershipLevel: "Membership level",
+        nextMembershipMilestone: "Next points milestone",
+        memberDiscount: "Member detail discount",
+        priceNonMember: "Non-member",
+        priceMember: "Member price",
+        pointsRedeem: "Redeem points",
+        detailRedeemCost: "Redeem for",
+        freeDryAllowance: "Free associate dries this billing month",
+        freeDryUse: "Use a free associate dry",
+        freeDryNone: "No free dries remaining this billing month.",
+        fragranceIncluded: "Included free with active membership",
+        staffSOSLocation: "Request immediate staff assistance at your current location.",
+        memberFragranceNote: "Active members receive one fragrance at no point cost. Each cleaner is 2 pts; both cleaners plus fragrance are 4 pts.",
+        supplyPointsNote: "Supplies are points-only: 2 points per item or 5 points for all three.",
+        supplyRedeem: "Redeem points and request",
+        supplyBundle: "All 3 supplies",
+        raffleTitle: "Raffles & Giveaways",
+        raffleNote: "Entries spend points and are recorded locally; no winner is drawn and no prize is guaranteed.",
+        raffleWashPrize: "Monthly wash bundle draw",
+        raffleMembershipPrize: "One-month membership draw",
+        raffleEntry: "Enter",
+        raffleEntered: "Entries",
+        raffleCost: "Entry cost",
+        shiftRoster: "Associate Shift Roster",
+        shiftDemoOnly: "Demo shifts only; no phone numbers are shown.",
+        clockIn: "Clock in",
+        clockOut: "Clock out",
+        onShift: "On shift",
+        offShift: "Off shift",
+        noAssociatesOnShift: "No associates are clocked in. Please try again later.",
+        chooseShiftedAssociate: "Choose an on-shift associate",
+        staffNotifications: "Staff Notifications (Demo)",
+        notificationDemoNote: "Shown in this console only. SMS delivery is not configured.",
+        noNotifications: "No notifications yet.",
+        memberTierDemo: "Demo membership tier",
+        tierDiscountNote: "Detail discounts increase by tier: Quick Splash 10%, Shine & Go 15%, Deluxe 20%, Ultimate 25%.",
+        memberPerksTitle: "Membership benefits",
+        pointsInsufficient: "Not enough available points.",
+        supplyRequested: "Supply request sent.",
+        raffleEntryLedger: "Giveaway entry",
+        supplyRedemptionLedger: "Supply redemption",
+        dryUsedLedger: "Free associate dry used",
+        notificationTip: "Tip notification",
+        notificationAlert: "Staff alert notification",
+        smsNotSent: "Demo notification only; no SMS was sent.",
         statusActive: "Status",
         ruleMonitor: "Live Loyalty & Retention Rule Monitor",
         resetConfirm: "Reset the demo to its original sample data?",
@@ -606,6 +672,59 @@
         simulateWashAssist: "Simular WashAssist",
         noActiveRequests: "No hay solicitudes. Envíe un pedido o alerta desde la App del Cliente.",
         pointsShort: "pts",
+        pointsTotal: "Ganados",
+        pointsAvailable: "Disponibles",
+        nextMilestone: "Próximo objetivo",
+        milestoneReached: "Se alcanzaron todos los objetivos de puntos",
+        tierQuick: "Quick Splash",
+        tierShine: "Shine & Go",
+        tierDeluxe: "Deluxe",
+        tierUltimate: "Ultimate",
+        membershipLevel: "Nivel de membresía",
+        nextMembershipMilestone: "Próximo objetivo de puntos",
+        memberDiscount: "Descuento en detalles para miembros",
+        priceNonMember: "Sin membresía",
+        priceMember: "Precio para miembros",
+        pointsRedeem: "Canjear puntos",
+        detailRedeemCost: "Canjear por",
+        freeDryAllowance: "Secados gratis con asociado este ciclo",
+        freeDryUse: "Usar secado gratis con asociado",
+        freeDryNone: "No quedan secados gratis en este ciclo.",
+        fragranceIncluded: "Incluida gratis con membresía activa",
+        staffSOSLocation: "Solicite ayuda inmediata del personal en su ubicación actual.",
+        memberFragranceNote: "Miembros activos reciben una fragancia sin costo de puntos. Cada limpiador cuesta 2 puntos; los dos más la fragancia cuestan 4.",
+        supplyPointsNote: "Los productos solo usan puntos: 2 por artículo o 5 por los tres.",
+        supplyRedeem: "Canjear puntos y solicitar",
+        supplyBundle: "Los 3 productos",
+        raffleTitle: "Rifas y Sorteos",
+        raffleNote: "Las entradas usan puntos y se guardan localmente; no se elige ganador ni se garantiza un premio.",
+        raffleWashPrize: "Sorteo mensual de paquete de lavados",
+        raffleMembershipPrize: "Sorteo de membresía por un mes",
+        raffleEntry: "Participar",
+        raffleEntered: "Entradas",
+        raffleCost: "Costo de entrada",
+        shiftRoster: "Turnos de asociados",
+        shiftDemoOnly: "Turnos de demostración; no se muestran teléfonos.",
+        clockIn: "Registrar entrada",
+        clockOut: "Registrar salida",
+        onShift: "En turno",
+        offShift: "Fuera de turno",
+        noAssociatesOnShift: "Nadie está en turno. Intente más tarde.",
+        chooseShiftedAssociate: "Elija un asociado en turno",
+        staffNotifications: "Notificaciones al personal (Demo)",
+        notificationDemoNote: "Solo se muestran en esta consola. SMS no está configurado.",
+        noNotifications: "Aún no hay notificaciones.",
+        memberTierDemo: "Nivel de membresía de demostración",
+        tierDiscountNote: "Los descuentos aumentan por nivel: Quick Splash 10%, Shine & Go 15%, Deluxe 20%, Ultimate 25%.",
+        memberPerksTitle: "Beneficios de membresía",
+        pointsInsufficient: "No tiene suficientes puntos disponibles.",
+        supplyRequested: "Solicitud de productos enviada.",
+        raffleEntryLedger: "Entrada al sorteo",
+        supplyRedemptionLedger: "Canje de productos",
+        dryUsedLedger: "Secado gratis con asociado usado",
+        notificationTip: "Notificación de propina",
+        notificationAlert: "Notificación de alerta al personal",
+        smsNotSent: "Solo notificación de demostración; no se envió SMS.",
         statusActive: "Estado",
         ruleMonitor: "Monitor de Reglas de Lealtad y Retención en Vivo",
         resetConfirm: "¿Restablecer la demostración a los datos de muestra originales?",
@@ -745,6 +864,17 @@
       freeWashCode: null,
       guestPassCode: "GUEST-8405",
       points: 1420,
+      lifetimePoints: 1420,
+      membershipTier: "ultimate",
+      monthlyDryUsed: 0,
+      serviceSection: "supplies",
+      giveawayEntries: [],
+      staffRoster: [
+        { name: "Carlos", active: true },
+        { name: "Maria", active: true },
+        { name: "Alex", active: true }
+      ],
+      notifications: [],
       plate: "TX-WUP8405",
       phone: "832-555-0192",
       planName: "Ultimate WashUp ($39.99/mo)",
@@ -819,6 +949,17 @@
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) Object.assign(state, JSON.parse(saved));
+        if (!Number.isFinite(state.lifetimePoints)) state.lifetimePoints = Math.max(0, Number(state.points) || 0);
+        if (!Array.isArray(state.staffRoster)) state.staffRoster = [
+          { name: "Carlos", active: true },
+          { name: "Maria", active: true },
+          { name: "Alex", active: true }
+        ];
+        if (!Array.isArray(state.notifications)) state.notifications = [];
+        if (!Array.isArray(state.giveawayEntries)) state.giveawayEntries = [];
+        if (!Number.isFinite(state.monthlyDryUsed)) state.monthlyDryUsed = 0;
+        if (!["quick", "shine", "deluxe", "ultimate"].includes(state.membershipTier)) state.membershipTier = "ultimate";
+        if (!["supplies", "details"].includes(state.serviceSection)) state.serviceSection = "supplies";
         if (state.wheelSpinning) {
           state.points += WHEEL_COST;
           state.ledger.unshift({ label: "Interrupted wheel spin refund", labelKey: "wheelRefundLedger", pts: "+" + WHEEL_COST, time: "Just now" });
@@ -1077,6 +1218,122 @@
       if (state.events.length > 8) state.events.pop();
     }
 
+    function awardPoints(amount) {
+      state.points += amount;
+      state.lifetimePoints += amount;
+    }
+
+    const MEMBERSHIP_TIERS = [
+      { id: "quick", labelKey: "tierQuick", discount: 10, monthlyDries: 1, milestone: 0 },
+      { id: "shine", labelKey: "tierShine", discount: 15, monthlyDries: 2, milestone: 500 },
+      { id: "deluxe", labelKey: "tierDeluxe", discount: 20, monthlyDries: 3, milestone: 1500 },
+      { id: "ultimate", labelKey: "tierUltimate", discount: 25, monthlyDries: 4, milestone: 3000 }
+    ];
+    const GIVEAWAYS = [
+      { id: "wash-bundle", labelKey: "raffleWashPrize", cost: 100 },
+      { id: "membership-month", labelKey: "raffleMembershipPrize", cost: 250 }
+    ];
+
+    function currentMembershipTier() {
+      return MEMBERSHIP_TIERS.find(tier => tier.id === state.membershipTier) || MEMBERSHIP_TIERS[0];
+    }
+
+    function isActiveMember() {
+      return state.persona === "express" && state.membershipStatus === "Active";
+    }
+
+    function pushStaffNotification(message, kind = "alert") {
+      state.notifications.unshift({ id: "N-" + Date.now(), message, kind, time: "Just now" });
+      state.notifications = state.notifications.slice(0, 8);
+    }
+
+    function setMembershipTier(tierId) {
+      if (!MEMBERSHIP_TIERS.some(tier => tier.id === tierId)) return;
+      state.membershipTier = tierId;
+      state.monthlyDryUsed = 0;
+      state.planName = t(MEMBERSHIP_TIERS.find(tier => tier.id === tierId).labelKey) + " Membership";
+      logEvent("Demo membership tier changed to " + t(MEMBERSHIP_TIERS.find(tier => tier.id === tierId).labelKey) + ".");
+      render();
+    }
+
+    function toggleStaffShift(name) {
+      const associate = state.staffRoster.find(person => person.name === name);
+      if (!associate) return;
+      associate.active = !associate.active;
+      logEvent(name + (associate.active ? " clocked in." : " clocked out.") + " (demo roster).");
+      render();
+    }
+
+    function enterGiveaway(id) {
+      const giveaway = GIVEAWAYS.find(item => item.id === id);
+      if (!giveaway) return;
+      if (!state.enrolled) {
+        alert("Enroll in WashUp Rewards before entering a points giveaway.");
+        return;
+      }
+      if (state.points < giveaway.cost) {
+        alert(t("pointsInsufficient"));
+        return;
+      }
+      state.points -= giveaway.cost;
+      state.giveawayEntries.push({ id: giveaway.id, labelKey: giveaway.labelKey, time: "Just now" });
+      state.ledger.unshift({ label: t("raffleEntryLedger") + ": " + t(giveaway.labelKey), pts: "-" + giveaway.cost, time: "Just now" });
+      logEvent("Giveaway entry recorded for " + t(giveaway.labelKey) + " (-" + giveaway.cost + " pts).");
+      render();
+    }
+
+    function redeemSupply(itemKey, bundle = false) {
+      if (!state.enrolled) {
+        alert("Enroll in WashUp Rewards before redeeming supplies with points.");
+        return;
+      }
+      const names = bundle ? ["All Purpose Cleaner", "Window Cleaner", "Car Air Fragrance"] : [itemKey];
+      const itemCount = bundle ? 3 : 1;
+      const cost = isActiveMember() && names.includes("Car Air Fragrance")
+        ? Math.max(0, itemCount * 2 - 2)
+        : bundle ? 5 : 2;
+      if (state.points < cost) {
+        alert(t("pointsInsufficient"));
+        return;
+      }
+      state.points -= cost;
+      const label = bundle ? "All three supplies" : itemKey;
+      state.ledger.unshift({ label: t("supplyRedemptionLedger") + ": " + label, pts: "-" + cost, time: "Just now" });
+      logEvent("Supply points redemption: " + label + " (-" + cost + " pts).");
+      createTicket({ kind: "supply", title: "Points redemption: " + label + " (" + cost + " pts)" });
+    }
+
+    function requestFreeDry() {
+      if (!isActiveMember()) return;
+      const allowance = currentMembershipTier().monthlyDries;
+      if (state.monthlyDryUsed >= allowance) {
+        alert(t("freeDryNone"));
+        return;
+      }
+      state.monthlyDryUsed += 1;
+      state.ledger.unshift({ labelKey: "dryUsedLedger", label: t("dryUsedLedger"), pts: "0", time: "Just now" });
+      createTicket({ kind: "detail", title: "Member complimentary associate dry (" + state.monthlyDryUsed + "/" + allowance + ")", price: "MEMBER PERK" });
+    }
+
+    function redeemDetailService(serviceName, pointCost) {
+      if (!state.enrolled) {
+        alert("Enroll in WashUp Rewards before redeeming detailing with points.");
+        return;
+      }
+      if (state.points < pointCost) {
+        alert(t("pointsInsufficient"));
+        return;
+      }
+      state.points -= pointCost;
+      state.ledger.unshift({ label: "Detail redemption: " + serviceName, pts: "-" + pointCost, time: "Just now" });
+      logEvent("Detail service redeemed with " + pointCost + " points: " + serviceName + ".");
+      createTicket({ kind: "detail", title: serviceName + " (points redeemed)", price: "REDEEMED · " + pointCost + " pts" });
+    }
+
+    function setDemoMemberTier(value) {
+      setMembershipTier(value);
+    }
+
     function setLang(l) {
       state.lang = l;
       document.getElementById("langEn").className = l === "en" ? "px-3 py-1.5 bg-[#0B4F9C] text-white" : "px-3 py-1.5 bg-[var(--card)] text-[var(--foreground)]";
@@ -1113,6 +1370,8 @@
         state.freeWashClaimed = false;
         state.freeWashCode = null;
         state.points = 0;
+        state.lifetimePoints = 0;
+        state.membershipTier = "quick";
         state.dailyMemberVisitAwarded = false;
         state.membershipStatus = "None";
         state.ledger = [];
@@ -1121,6 +1380,8 @@
         state.enrolled = true;
         state.freeWashClaimed = true;
         state.points = 340;
+        state.lifetimePoints = 340;
+        state.membershipTier = "quick";
         state.dailyMemberVisitAwarded = false;
         state.membershipStatus = "None";
         state.ledger = [
@@ -1133,6 +1394,9 @@
         state.enrolled = true;
         state.freeWashClaimed = true;
         state.points = 1420;
+        state.lifetimePoints = 1420;
+        state.membershipTier = "ultimate";
+        state.monthlyDryUsed = 0;
         state.dailyMemberVisitAwarded = false;
         state.membershipStatus = "Active";
         state.usedAnnualOffers = { "50": false, "30": false, "15": false };
@@ -1148,6 +1412,13 @@
 
     function setTab(tab) {
       state.tab = tab;
+      if (tab === "services" && !["supplies", "details"].includes(state.serviceSection)) state.serviceSection = "supplies";
+      render();
+    }
+
+    function setServiceSection(section) {
+      if (!["supplies", "details"].includes(section)) return;
+      state.serviceSection = section;
       render();
     }
 
@@ -1163,7 +1434,7 @@
       state.plate = plate;
       state.freeWashClaimed = true;
       state.freeWashCode = "FREE-QS-" + Math.floor(1000 + Math.random() * 9000);
-      state.points += 100;
+      awardPoints(100);
       state.ledger.unshift({ label: "WashUp Rewards Sign-Up Bonus", pts: "+100", time: "Just now" });
       state.vouchers.unshift({ id: "V-" + Date.now(), title: "Free Quick Splash Wash ($10)", code: state.freeWashCode, used: false });
       logEvent("New customer enrolled (" + plate + ") -> +100 pts & single-use Free Quick Splash voucher issued.");
@@ -1187,7 +1458,7 @@
         } else {
           state.dailyMemberVisitAwarded = true;
           state.monthlyWashes += 1;
-          state.points += 25;
+          awardPoints(25);
           state.ledger.unshift({ label: washName + " (Member daily visit)", pts: "+25", time: "Just now" });
           logEvent("WashAssist LPR scan: Member 1st wash today -> +25 pts awarded.");
         }
@@ -1195,7 +1466,7 @@
         const spent = price;
         const pts = state.enrolled ? spent * 10 : 0;
         if (pts) {
-          state.points += pts;
+          awardPoints(pts);
           state.ledger.unshift({ label: washName + " ($" + spent + " x 1x)", pts: "+" + pts, time: "Just now" });
         }
         logEvent("WashAssist POS sync: " + (state.enrolled ? "Non-member" : "Guest") + " paid $" + spent + (pts ? " -> +" + pts + " pts (1x rate)." : "."));
@@ -1207,7 +1478,7 @@
       const mult = state.persona === "express" ? 2 : 1;
       const earned = state.enrolled ? price * 10 * mult : 0;
       if (earned) {
-        state.points += earned;
+        awardPoints(earned);
         state.ledger.unshift({ label: name + " ($" + price + " x " + mult + "x)", pts: "+" + earned, time: "Just now" });
       }
       state.washHistory.unshift({ label: "Add-on: " + name, time: "Just now" });
@@ -1221,7 +1492,8 @@
         alert("Switch to Express Loyalty (2x) to simulate a monthly membership billing event.");
         return;
       }
-      state.points += 400;
+      state.monthlyDryUsed = 0;
+      awardPoints(400);
       state.ledger.unshift({ label: "Monthly Billing Renewal (2x Express)", pts: "+400", time: "Just now" });
       logEvent("WashAssist Billing Webhook: $39.99 paid -> +400 Express Loyalty points.");
       render();
@@ -1233,7 +1505,7 @@
         return;
       }
       const bonus = state.persona === "express" ? 500 : 250;
-      state.points += bonus;
+      awardPoints(bonus);
       state.ledger.unshift({ label: "Friend Referral Completed (" + (state.persona === "express" ? "2x" : "1x") + ")", pts: "+" + bonus, time: "Just now" });
       logEvent("Referral verified (friend washed) -> +" + bonus + " pts awarded.");
       render();
@@ -1262,6 +1534,7 @@
       };
       state.tickets.unshift(ticket);
       logEvent("Staff Alert [" + id + "]: " + title + " at " + ticket.location + (paid ? " (PAID " + price + ")" : ""));
+      pushStaffNotification((kind === "sos" ? "" : "Alert: ") + title + " · " + ticket.location);
       render();
     }
 
@@ -1310,7 +1583,7 @@
       closeModal();
       state.washHistory.unshift({ label: "Add-on: " + serviceName, time: "Just now" });
       if (state.enrolled) {
-        state.points += earnedPts;
+        awardPoints(earnedPts);
         state.ledger.unshift({ label: serviceName + " ($" + priceNum + " x " + (state.persona === "express" ? "2x" : "1x") + ")", pts: "+" + earnedPts, time: "Just now" });
       }
       createTicket({ kind: "detail", title: serviceName, price: "$" + priceNum.toFixed(2), paid: true });
@@ -1421,11 +1694,12 @@
     function tipAssociate(amount) {
       const associateInput = document.getElementById("tipAssociateName");
       const associate = associateInput ? associateInput.value : "";
-      if (!["Carlos", "Maria", "Alex"].includes(associate) || ![1, 3, 5].includes(amount)) return;
+      if (!state.staffRoster.some(person => person.name === associate && person.active) || ![1, 3, 5].includes(amount)) return;
       const tip = { id: "TIP-" + Date.now(), associate, amount, customer: state.plate, time: "Just now" };
       state.tips.unshift(tip);
       state.tipConfirmation = { associate, amount };
       logEvent("Demo tip recorded for " + associate + ": $" + amount + " (not processed as a payment).");
+      pushStaffNotification(t("notificationTip") + ": " + associate + " · $" + amount + " · " + t("smsNotSent"), "tip");
       render();
     }
 
@@ -1443,7 +1717,7 @@
         return;
       }
       const pointsAwarded = 25 + (photo ? 25 : 0);
-      state.points += pointsAwarded;
+      awardPoints(pointsAwarded);
       state.ledger.unshift({
         label: photo ? "Private feedback + photo bonus" : "Private feedback bonus",
         labelKey: photo ? "feedbackPhotoLedger" : "feedbackLedger",
@@ -1856,11 +2130,13 @@
           : bottleLoan.status === "Return Requested"
             ? t("bottleStatusPending")
             : t("bottleStatusReturned");
+      const activeStaff = state.staffRoster.filter(person => person.active);
+      const isMember = isActiveMember();
+      const tier = currentMembershipTier();
       const bayButtons = Array.from({ length: 12 }, (_, i) => i + 1).map(n => `
         <button type="button" onclick="state.selectedBay=${n};render()" class="py-1.5 rounded-lg text-xs font-bold border ${state.selectedBay === n ? "bg-[#0B4F9C] text-white border-[#0B4F9C]" : "bg-slate-50 text-slate-700 border-slate-200"}">#${n}</button>
       `).join("");
-
-      const openCustomerTickets = state.tickets.slice(0, 3).map(tk => `
+      const openCustomerTickets = state.tickets.filter(tk => !["Completed", "Resolved"].includes(tk.status)).slice(0, 3).map(tk => `
         <div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs">
           <div class="min-w-0">
             <div class="font-bold text-slate-900 truncate">${escapeHtml(ticketTitle(tk))}</div>
@@ -1869,9 +2145,24 @@
           <span class="px-2 py-0.5 rounded-full font-bold shrink-0 ${tk.status === "Completed" || tk.status === "Resolved" ? "bg-emerald-100 text-emerald-800" : tk.status === "On My Way" || tk.status === "Acknowledged" ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800"}">${ticketStatusLabel(tk.status)}</span>
         </div>
       `).join("");
-
-      return `
-        <!-- Step 1: Parked vs In Tunnel -->
+      const tipCard = `
+        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
+          <div class="text-xs font-extrabold text-[#0D2B56]">${t("tippingTitle")}</div>
+          <p class="text-xs text-slate-600">${t("tippingNote")}</p>
+          <label class="block text-xs text-slate-600">${t("chooseShiftedAssociate")}
+            <select id="tipAssociateName" ${activeStaff.length ? "" : "disabled"} class="mt-1 w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white">
+              ${activeStaff.map(person => `<option value="${escapeHtml(person.name)}">${escapeHtml(person.name)}</option>`).join("")}
+            </select>
+          </label>
+          ${activeStaff.length ? `
+            <div class="grid grid-cols-3 gap-2">
+              ${[1, 3, 5].map(amount => `<button type="button" onclick="tipAssociate(${amount})" class="py-2 rounded-lg bg-[#0B4F9C] text-white text-xs font-bold">$${amount}</button>`).join("")}
+            </div>
+          ` : `<div class="text-xs text-amber-800">${t("noAssociatesOnShift")}</div>`}
+          ${state.tipConfirmation ? `<div role="status" class="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-xs font-bold text-emerald-900">${t("tipSaved")} ${escapeHtml(state.tipConfirmation.associate)} · $${Number(state.tipConfirmation.amount).toFixed(2)}</div>` : ""}
+        </div>
+      `;
+      const locationCard = `
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2.5 shadow-sm">
           <div class="text-xs font-extrabold text-[#0D2B56]">${t("bayQuestion")}</div>
           <div class="grid grid-cols-2 gap-2">
@@ -1896,102 +2187,115 @@
             </div>
           `}
         </div>
+      `;
+      const sosButton = `<button type="button" onclick="reportIssue('Customer requested immediate assistance','sos')" class="w-full py-2.5 rounded-xl bg-rose-700 text-white text-xs font-extrabold">${t("sosButton")} · ${escapeHtml(locationLabel())}</button>`;
 
-        <!-- Order Supplies -->
+      const content = state.serviceSection === "supplies" ? `
+        ${tipCard}
+        ${locationCard}
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
           <div class="text-xs font-extrabold text-[#0D2B56]">${t("suppliesTitle")}</div>
+          <p class="text-xs text-slate-600">${isMember ? t("memberFragranceNote") : t("supplyPointsNote")}</p>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="requestBottle('All Purpose Cleaner')" ${bottleLoan ? "disabled" : ""} class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-left hover:border-[#0B4F9C] disabled:opacity-50">
-              <div class="text-xs font-bold text-slate-900">${t("allPurposeCleaner")}</div>
-              <div class="text-xs text-slate-500">${t("bottleRequest")}</div>
-            </button>
-            <button type="button" onclick="requestBottle('Window Cleaner')" ${bottleLoan ? "disabled" : ""} class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-left hover:border-[#0B4F9C] disabled:opacity-50">
-              <div class="text-xs font-bold text-slate-900">${t("windowCleaner")}</div>
-              <div class="text-xs text-slate-500">${t("bottleRequest")}</div>
-            </button>
+            ${[
+              ["All Purpose Cleaner", "allPurposeCleaner"],
+              ["Window Cleaner", "windowCleaner"],
+              ["Car Air Fragrance", "airFragrance"]
+            ].map(([key, labelKey]) => {
+              const free = isMember && key === "Car Air Fragrance";
+              return `<div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-2">
+                <div class="text-xs font-bold text-slate-900">${t(labelKey)}</div>
+                ${key === "Car Air Fragrance" ? `<select onchange="state.fragranceScent=this.value;persistState()" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white">
+                  <option value="Cherry Scent" ${state.fragranceScent === "Cherry Scent" ? "selected" : ""}>${t("cherryScent")}</option>
+                  <option value="New Car Scent" ${state.fragranceScent === "New Car Scent" ? "selected" : ""}>${t("newCarScent")}</option>
+                </select>` : ""}
+                <button type="button" onclick="${free ? `orderSupply('Car Air Fragrance')` : `redeemSupply('${key}')`}" ${!free && (state.points < 2 || !state.enrolled) ? "disabled" : ""} class="w-full py-2 rounded-lg bg-[#0B4F9C] text-white text-xs font-bold disabled:opacity-50">
+                  ${free ? t("fragranceIncluded") : t("supplyRedeem") + " · 2 " + t("pointsShort")}
+                </button>
+              </div>`;
+            }).join("")}
           </div>
-          <div class="rounded-xl bg-sky-50 border border-sky-200 p-2.5 space-y-2 text-xs">
-            <div class="font-bold text-sky-950">${t("bottleTitle")}</div>
+          <button type="button" onclick="redeemSupply('',true)" ${!state.enrolled || state.points < (isMember ? 4 : 5) ? "disabled" : ""} class="w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 text-xs font-extrabold disabled:opacity-50">
+            ${t("supplyBundle")} · ${isMember ? "4" : "5"} ${t("pointsShort")} — ${t("supplyRedeem")}
+          </button>
+          ${!state.enrolled ? `<p class="text-xs text-amber-800">Enroll in WashUp Rewards to redeem supplies with points.</p>` : ""}
+        </div>
+        <details class="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-sm">
+          <summary class="cursor-pointer text-xs font-extrabold text-[#0D2B56]">${t("bottleTitle")}</summary>
+          <div class="pt-2 space-y-2 text-xs">
             <div class="text-sky-900">${t("bottlePolicy")}</div>
             ${bottleLoan ? `
               <div class="font-semibold text-sky-950">${escapeHtml(bottleLoan.item)} · ${bottleStatus}</div>
-              ${bottleLoan.status === "Issued" ? `
-                <p class="text-sky-900">${t("bottleReturnInstructions")}</p>
-                <button type="button" onclick="signalBottleReturn()" class="w-full py-2 rounded-lg bg-[#0B4F9C] text-white font-bold">${t("bottleReturnButton")}</button>
-              ` : bottleLoan.status === "Return Requested" ? `<div class="text-sky-900">${t("bottleReturnPending")}</div>` : ""}
+              ${bottleLoan.status === "Issued" ? `<p class="text-slate-600">${t("bottleReturnInstructions")}</p><button type="button" onclick="signalBottleReturn()" class="w-full py-2 rounded-lg bg-[#0B4F9C] text-white font-bold">${t("bottleReturnButton")}</button>` : bottleLoan.status === "Return Requested" ? `<div>${t("bottleReturnPending")}</div>` : ""}
             ` : `<div class="text-slate-600">${t("noBottleIssues")}</div>`}
-          </div>
-          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-bold text-slate-900">${t("airFragrance")}</div>
-              <select onchange="state.fragranceScent=this.value" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white">
-                <option value="Cherry Scent" ${state.fragranceScent === "Cherry Scent" ? "selected" : ""}>${t("cherryScent")}</option>
-                <option value="New Car Scent" ${state.fragranceScent === "New Car Scent" ? "selected" : ""}>${t("newCarScent")}</option>
-              </select>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="requestBottle('All Purpose Cleaner')" ${bottleLoan ? "disabled" : ""} class="p-2 rounded-lg border border-slate-200 disabled:opacity-50">${t("allPurposeCleaner")} · ${t("bottleRequest")}</button>
+              <button type="button" onclick="requestBottle('Window Cleaner')" ${bottleLoan ? "disabled" : ""} class="p-2 rounded-lg border border-slate-200 disabled:opacity-50">${t("windowCleaner")} · ${t("bottleRequest")}</button>
             </div>
-            <button type="button" onclick="orderSupply('Car Air Fragrance')" class="w-full py-1.5 rounded-lg bg-[#0B4F9C] text-white text-xs font-bold">${t("bringFragrance")} ${state.isParked ? "Bay #" + state.selectedBay : t("myCar")}</button>
           </div>
-        </div>
-
-        <!-- Facility Alerts -->
-        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
-          <div class="text-xs font-extrabold text-[#0D2B56]">${t("alertsTitle")}</div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button type="button" onclick="reportIssue('More Towels Needed')" class="p-2 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs font-bold text-amber-900">🧺 ${t("needTowels")}</button>
-            <button type="button" onclick="reportIssue('Vacuum Is Clogged')" class="p-2 rounded-xl bg-rose-50 border border-rose-200 text-center text-xs font-bold text-rose-900">🔌 ${t("vacuumClogged")}</button>
-            <button type="button" onclick="reportIssue('Trash Is Full')" class="p-2 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs font-bold text-amber-900">🗑️ ${t("trashFull")}</button>
-            <button type="button" onclick="reportIssue('Customer requested immediate assistance','sos')" class="p-2 rounded-xl bg-rose-700 text-center text-xs font-bold text-white">${t("sosButton")}</button>
-          </div>
-        </div>
-
+        </details>
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
           <div class="text-xs font-extrabold text-[#0D2B56]">${t("washExtras")}</div>
           <button type="button" onclick="orderPopcorn()" class="w-full py-2.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold">🍿 ${t("popcorn")} — ${t("popcornPickup")}</button>
         </div>
-
+        ${sosButton}
+      ` : `
+        ${tipCard}
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
-          <div class="text-xs font-extrabold text-[#0D2B56]">${t("tippingTitle")}</div>
-          <p class="text-xs text-slate-600">${t("tippingNote")}</p>
-          <label class="block text-xs text-slate-600">${t("chooseAssociate")}
-            <select id="tipAssociateName" class="mt-1 w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white">
-              <option value="Carlos">Carlos</option>
-              <option value="Maria">Maria</option>
-              <option value="Alex">Alex</option>
-            </select>
-          </label>
-          <div class="grid grid-cols-3 gap-2">
-            ${[1, 3, 5].map(amount => `<button type="button" onclick="tipAssociate(${amount})" class="py-2 rounded-lg bg-[#0B4F9C] text-white text-xs font-bold">$${amount}</button>`).join("")}
-          </div>
-          ${state.tipConfirmation ? `<div role="status" class="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-xs font-bold text-emerald-900">${t("tipSaved")} ${escapeHtml(state.tipConfirmation.associate)} · $${Number(state.tipConfirmation.amount).toFixed(2)}</div>` : ""}
+          <div class="text-xs font-extrabold text-[#0D2B56]">${t("memberPerksTitle")} · ${t(tier.labelKey)}</div>
+          <div class="text-xs text-slate-600">${t("memberDiscount")}: ${isMember ? tier.discount + "%" : "10–25% by tier"} · ${t("freeDryAllowance")}: ${isMember ? tier.monthlyDries - state.monthlyDryUsed : 0}/${isMember ? tier.monthlyDries : 0}</div>
+          ${isMember ? `<button type="button" onclick="requestFreeDry()" ${state.monthlyDryUsed >= tier.monthlyDries ? "disabled" : ""} class="w-full py-2 rounded-lg bg-[#6BC048] text-slate-950 text-xs font-extrabold disabled:opacity-50">${t("freeDryUse")}</button>` : `<div class="text-xs text-slate-500">Membership perks require an active Express membership.</div>`}
+          <p class="text-[10px] text-slate-500">${t("tierDiscountNote")}</p>
         </div>
-
-        <!-- Special Paid Details -->
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
-          <div class="flex items-center justify-between">
-            <div class="text-xs font-extrabold text-[#0D2B56]">${t("detailsTitle")}</div>
-            <span class="text-xs font-bold text-emerald-700">${state.persona === "express" ? t("earnsDouble") : t("earnsSingle")}</span>
-          </div>
-          <div class="space-y-1.5 text-xs">
+          <div class="text-xs font-extrabold text-[#0D2B56]">${t("detailsTitle")}</div>
+          <div class="text-[10px] text-slate-500">${t("priceNonMember")} · ${t("priceMember")} · ${t("pointsRedeem")}</div>
+          <div class="space-y-2">
             ${[
               ["handDry", 12, "handDryDesc"],
               ["rimsCleaning", 15, "rimsDesc"],
               ["carpetCleaning", 25, "carpetDesc"],
               ["headlightRestore", 35, "headlightDesc"]
-            ].map(([nameKey, price, descKey]) => `
-              <div class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-                <div class="min-w-0">
+            ].map(([nameKey, basePrice, descKey]) => {
+              const discountPrice = (basePrice * (100 - tier.discount) / 100).toFixed(2);
+              const pointCost = basePrice * 50;
+              return `<div class="p-2.5 rounded-xl border border-slate-200 space-y-2">
+                <div>
                   <div class="font-bold text-slate-900">${t(nameKey)}</div>
-                  <div class="text-slate-500 truncate">${t(descKey)}</div>
+                  <div class="text-slate-500">${t(descKey)}</div>
                 </div>
-                <button type="button" onclick="openDetailCheckout('${t(nameKey)}', ${price})" class="px-3 py-1.5 rounded-lg bg-[#6BC048] text-slate-950 font-extrabold shrink-0">$${price}</button>
-              </div>
-            `).join("")}
+                <div class="grid grid-cols-2 gap-1 text-[10px] text-slate-600">
+                  <span>${t("priceNonMember")}: $${Number(basePrice).toFixed(2)}</span>
+                  <span>${t("priceMember")} (${tier.discount}%): $${discountPrice}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="openDetailCheckout('${t(nameKey)}', ${isMember ? discountPrice : basePrice})" class="py-2 rounded-lg bg-[#6BC048] text-slate-950 text-xs font-extrabold">${t("paidService")} · $${isMember ? discountPrice : Number(basePrice).toFixed(2)}</button>
+                  <button type="button" onclick="redeemDetailService('${t(nameKey)}', ${pointCost})" ${!state.enrolled || state.points < pointCost ? "disabled" : ""} class="py-2 rounded-lg bg-[#0B4F9C] text-white text-xs font-bold disabled:opacity-50">${t("detailRedeemCost")} ${pointCost} ${t("pointsShort")}</button>
+                </div>
+              </div>`;
+            }).join("")}
           </div>
         </div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
+          <div class="text-xs font-extrabold text-[#0D2B56]">${t("alertsTitle")}</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="reportIssue('More Towels Needed')" class="p-2 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs font-bold text-amber-900">🧺 ${t("needTowels")}</button>
+            <button type="button" onclick="reportIssue('Vacuum Is Clogged')" class="p-2 rounded-xl bg-rose-50 border border-rose-200 text-center text-xs font-bold text-rose-900">🔌 ${t("vacuumClogged")}</button>
+            <button type="button" onclick="reportIssue('Trash Is Full')" class="p-2 rounded-xl bg-amber-50 border border-amber-200 text-center text-xs font-bold text-amber-900">🗑️ ${t("trashFull")}</button>
+            ${sosButton}
+          </div>
+        </div>
+      `;
 
+      return `
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="setServiceSection('supplies')" class="py-2 rounded-xl text-xs font-extrabold ${state.serviceSection === "supplies" ? "bg-[#0B4F9C] text-white" : "bg-white border border-slate-200 text-slate-700"}">${t("suppliesTitle")}</button>
+          <button type="button" onclick="setServiceSection('details')" class="py-2 rounded-xl text-xs font-extrabold ${state.serviceSection === "details" ? "bg-[#0B4F9C] text-white" : "bg-white border border-slate-200 text-slate-700"}">${t("specialDetails")}</button>
+        </div>
+        ${content}
         <div class="space-y-1.5">
           <div class="text-xs font-bold text-slate-600">${t("activeRequests")}</div>
-          ${openCustomerTickets}
+          ${openCustomerTickets || `<div class="text-xs text-slate-500">${t("noActiveRequests")}</div>`}
         </div>
       `;
     }
@@ -2032,6 +2336,23 @@
             ${state.wheelSpinning ? t("wheelSpinning") : t("spinWheel")}
           </button>
           ${state.wheelResult ? `<div role="status" class="rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-center text-sm font-bold text-emerald-900">${resultKey === "spinRefunded" ? escapeHtml(resultText) : `${t("wheelResult")} ${escapeHtml(resultText)} ${t("wheelFindVoucher")}`}</div>` : ""}
+        </div>
+
+        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
+          <div class="text-sm font-extrabold text-[#0D2B56]">${t("raffleTitle")}</div>
+          <p class="text-xs text-slate-600">${t("raffleNote")}</p>
+          <div class="space-y-2">
+            ${GIVEAWAYS.map(giveaway => {
+              const entries = state.giveawayEntries.filter(entry => entry.id === giveaway.id).length;
+              return `<div class="rounded-xl border border-slate-200 p-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-900">${t(giveaway.labelKey)}</div>
+                  <div class="text-[10px] text-slate-500">${t("raffleCost")}: ${giveaway.cost} ${t("pointsShort")} · ${t("raffleEntered")}: ${entries}</div>
+                </div>
+                <button type="button" onclick="enterGiveaway('${giveaway.id}')" ${!state.enrolled || state.points < giveaway.cost ? "disabled" : ""} class="px-3 py-2 rounded-lg bg-[#0B4F9C] text-white text-xs font-bold disabled:opacity-50">${t("raffleEntry")}</button>
+              </div>`;
+            }).join("")}
+          </div>
         </div>
 
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
@@ -2108,7 +2429,8 @@
     }
 
     function renderAccount() {
-      const isExpress = state.persona === "express";
+      const isExpress = isActiveMember();
+      const tier = currentMembershipTier();
       return `
         <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-sm">
           <div class="flex items-center justify-between">
@@ -2135,6 +2457,17 @@
           ` : ""}
         </div>
 
+        ${isExpress ? `
+          <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
+            <label class="block text-xs font-extrabold text-[#0D2B56]">${t("memberTierDemo")}
+              <select onchange="setDemoMemberTier(this.value)" class="mt-1 w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white">
+                ${MEMBERSHIP_TIERS.map(item => `<option value="${item.id}" ${item.id === tier.id ? "selected" : ""}>${t(item.labelKey)} · ${item.discount}% · ${item.monthlyDries} dry</option>`).join("")}
+              </select>
+            </label>
+            <p class="text-xs text-slate-500">${t("tierDiscountNote")}</p>
+          </div>
+        ` : ""}
+
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-1.5 text-xs text-slate-600">
           <div class="font-extrabold text-[#0D2B56]">${t("plansTitle")}</div>
           <div class="flex justify-between"><span>${t("planUltimate")}</span><strong>$39.99${t("perMonth")} ($25 ${t("singleWash")})</strong></div>
@@ -2149,6 +2482,26 @@
       const openCount = state.tickets.filter(t => t.status !== "Completed" && t.status !== "Resolved").length;
       document.getElementById("openTicketBadge").textContent = openCount + " " + t(openCount === 1 ? "openSingular" : "openPlural");
       document.getElementById("mobileAlertCount").textContent = openCount;
+
+      const roster = document.getElementById("staffRosterControls");
+      roster.innerHTML = state.staffRoster.map(person => `
+        <button type="button" onclick="toggleStaffShift('${escapeHtml(person.name)}')" class="px-2.5 py-1.5 rounded-lg border text-xs font-bold ${person.active ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500" : "border-[var(--border)] text-[var(--muted-foreground)]"}">
+          ${escapeHtml(person.name)} · ${t(person.active ? "onShift" : "offShift")} · ${t(person.active ? "clockOut" : "clockIn")}
+        </button>
+      `).join("");
+      const notifications = document.getElementById("staffNotifications");
+      notifications.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold">${t("staffNotifications")}</div>
+          <div class="text-[10px] text-[var(--muted-foreground)]">${t("notificationDemoNote")}</div>
+        </div>
+        ${state.notifications.length ? state.notifications.slice(0, 5).map(notification => `
+          <div class="border-t border-[var(--card-border)] pt-2 flex justify-between gap-2 text-xs">
+            <span class="min-w-0">${escapeHtml(notification.message)}</span>
+            <span class="shrink-0 text-[var(--muted-foreground)]">${escapeHtml(notification.time)}</span>
+          </div>
+        `).join("") : `<div class="text-xs text-[var(--muted-foreground)]">${t("noNotifications")}</div>`}
+      `;
 
       const list = document.getElementById("staffTickets");
       if (!state.tickets.length) {
@@ -2279,12 +2632,23 @@
       });
 
       // Header summary
+      const membershipTier = currentMembershipTier();
+      const milestones = [500, 1500, 3000, 5000];
+      const nextMilestone = milestones.find(value => value > state.lifetimePoints) || (Math.floor(state.lifetimePoints / 5000) + 1) * 5000;
+      const lifetimeProgress = Math.min(100, state.lifetimePoints / nextMilestone * 100);
+      const availableProgress = Math.min(lifetimeProgress, state.points / nextMilestone * 100);
       document.getElementById("headerTierLabel").textContent = state.persona === "express"
-        ? t("expressTier")
+        ? t(membershipTier.labelKey) + " · " + t("expressTier")
         : state.persona === "rewards"
           ? t("rewardsTier")
           : t("guestTier");
       document.getElementById("headerPoints").textContent = state.points.toLocaleString() + " " + t("pointsShort");
+      document.getElementById("pointsProgressLabel").textContent =
+        t("pointsTotal") + " " + state.lifetimePoints.toLocaleString() + " · " +
+        t("pointsAvailable") + " " + state.points.toLocaleString() + " · " +
+        t("nextMilestone") + " " + nextMilestone.toLocaleString();
+      document.getElementById("lifetimeProgressFill").style.width = lifetimeProgress + "%";
+      document.getElementById("availableProgressFill").style.width = availableProgress + "%";
       document.getElementById("headerCapStatus").textContent = state.persona === "express"
         ? (t("today") + ": " + (state.dailyMemberVisitAwarded ? "1/1 " : "0/1 ") + t("visits"))
         : (state.enrolled ? t("perDollar") : t("notEnrolled"));
