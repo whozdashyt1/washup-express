@@ -298,10 +298,10 @@
         firstTimeVisitor: "FIRST-TIME VISITOR",
         quickOrderSupplies: "Order Supplies",
         cleanersFragrance: "Cleaners & Fragrance",
-        tipActionTitle: "Tip an Associate",
-        tipActionDescription: "Choose an associate and amount",
-        privateFeedbackActionTitle: "Private Feedback",
-        privateFeedbackActionDescription: "Earn points for private feedback; Google review is optional",
+        specialDetails: "Special Details",
+        rimsCarpetHandDry: "Rims, Carpet, Hand Dry",
+        bayAlert: "Bay Alert",
+        towelsVacTrash: "Towels, Vac, Trash",
         referEarn: "Refer & Earn",
         displayPrintPass: "Display or print your QR pass",
         selectBay: "Select Vacuum Bay (or scan bay QR sticker):",
@@ -535,10 +535,10 @@
         firstTimeVisitor: "VISITANTE POR PRIMERA VEZ",
         quickOrderSupplies: "Pedir Productos",
         cleanersFragrance: "Limpiadores y Fragancia",
-        tipActionTitle: "Dar Propina",
-        tipActionDescription: "Elija al asociado y el monto",
-        privateFeedbackActionTitle: "Comentarios Privados",
-        privateFeedbackActionDescription: "Gane puntos por comentarios privados; reseña de Google opcional",
+        specialDetails: "Servicios Especiales",
+        rimsCarpetHandDry: "Rines, Alfombra, Secado",
+        bayAlert: "Alerta de Bahía",
+        towelsVacTrash: "Toallas, Aspiradora, Basura",
         referEarn: "Referir y Ganar",
         displayPrintPass: "Mostrar o imprimir su pase QR",
         selectBay: "Seleccione una bahía (o escanee el QR):",
@@ -1149,18 +1149,6 @@
     function setTab(tab) {
       state.tab = tab;
       render();
-    }
-
-    function openPhoneSection(tab, sectionId) {
-      setTab(tab);
-      window.requestAnimationFrame(() => {
-        const phoneBody = document.getElementById("phoneBody");
-        const section = document.getElementById(sectionId);
-        if (!phoneBody || !section) return;
-        const offset = section.getBoundingClientRect().top - phoneBody.getBoundingClientRect().top;
-        phoneBody.scrollTo({ top: phoneBody.scrollTop + offset - 12, behavior: "smooth" });
-        section.focus({ preventScroll: true });
-      });
     }
 
     function enrollNewCustomer() {
@@ -1810,15 +1798,15 @@
             <div class="text-xs font-extrabold text-slate-900">${t("quickOrderSupplies")}</div>
             <div class="text-xs text-slate-500">${t("cleanersFragrance")}</div>
           </button>
-          <button type="button" onclick="openPhoneSection('services', 'tipFlowCard')" class="p-3 rounded-xl bg-white border border-slate-200 text-left space-y-1 shadow-sm hover:border-[#0B4F9C]">
-            <div class="text-lg">💸</div>
-            <div class="text-xs font-extrabold text-slate-900">${t("tipActionTitle")}</div>
-            <div class="text-xs text-slate-500">${t("tipActionDescription")}</div>
+          <button type="button" onclick="setTab('services')" class="p-3 rounded-xl bg-white border border-slate-200 text-left space-y-1 shadow-sm hover:border-[#0B4F9C]">
+            <div class="text-lg">✨</div>
+            <div class="text-xs font-extrabold text-slate-900">${t("specialDetails")}</div>
+            <div class="text-xs text-slate-500">${t("rimsCarpetHandDry")}</div>
           </button>
-          <button type="button" onclick="openPhoneSection('rewards', 'privateFeedbackCard')" class="p-3 rounded-xl bg-white border border-slate-200 text-left space-y-1 shadow-sm hover:border-[#6BC048]">
-            <div class="text-lg">💬</div>
-            <div class="text-xs font-extrabold text-slate-900">${t("privateFeedbackActionTitle")}</div>
-            <div class="text-xs text-slate-500">${t("privateFeedbackActionDescription")}</div>
+          <button type="button" onclick="setTab('services')" class="p-3 rounded-xl bg-white border border-slate-200 text-left space-y-1 shadow-sm hover:border-amber-500">
+            <div class="text-lg">🚨</div>
+            <div class="text-xs font-extrabold text-slate-900">${t("bayAlert")}</div>
+            <div class="text-xs text-slate-500">${t("towelsVacTrash")}</div>
           </button>
           <button type="button" onclick="setTab('rewards')" class="p-3 rounded-xl bg-white border border-slate-200 text-left space-y-1 shadow-sm hover:border-[#6BC048]">
             <div class="text-lg">🤝</div>
@@ -1961,7 +1949,7 @@
           <button type="button" onclick="orderPopcorn()" class="w-full py-2.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold">🍿 ${t("popcorn")} — ${t("popcornPickup")}</button>
         </div>
 
-        <div id="tipFlowCard" tabindex="-1" class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
+        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
           <div class="text-xs font-extrabold text-[#0D2B56]">${t("tippingTitle")}</div>
           <p class="text-xs text-slate-600">${t("tippingNote")}</p>
           <label class="block text-xs text-slate-600">${t("chooseAssociate")}
@@ -2089,7 +2077,7 @@
           </div>
         ` : ""}
 
-        <div id="privateFeedbackCard" tabindex="-1" class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
+        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
           <div class="text-xs font-extrabold text-[#0D2B56]">${t("feedbackTitle")}</div>
           <p class="text-xs text-slate-600">${t("feedbackNote")}</p>
           <textarea id="privateFeedbackText" rows="3" placeholder="${t("feedbackPlaceholder")}" class="w-full resize-y rounded-xl border border-slate-300 p-2.5 text-sm"></textarea>
