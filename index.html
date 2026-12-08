@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B4F9C" />
+  <title>WashUp Express Rewards &amp; Service</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Demo & Testing Bar (Hidden if ?clean=1 is passed in URL) -->
+  <div id="demoBar" class="demo-strip">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+      <strong style="color:#6bc048;">DEMO MODE:</strong>
+      <div class="pill-toggle">
+        <button type="button" id="pNew" onclick="setPersona('new')">New Visitor</button>
+        <button type="button" id="pRewards" onclick="setPersona('rewards')">Non-Member (1x)</button>
+        <button type="button" id="pExpress" onclick="setPersona('express')">Member (2x)</button>
+      </div>
+      <button type="button" onclick="toggleBirthday()" id="bdayBtn" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;">🎂 Bday Month: OFF</button>
+      <button type="button" onclick="toggleWeekend()" id="wkndBtn" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;">🍿 Weekend: ON</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <a href="./staff.html" target="_blank" class="btn btn-sm btn-green">Staff Tablet ↗</a>
+      <a href="./micrologic.html" target="_blank" class="btn btn-sm btn-primary">Micrologic Hub ↗</a>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-topbar">
+      <div class="brand-lockup">
+        <img src="./assets/washuplogo.png" alt="WashUp Express Logo" class="brand-logo" />
+        <div style="min-width:0;">
+          <div style="font-size:14px;font-weight:900;line-height:1.15;">WashUp Express</div>
+          <div id="topSub" style="font-size:12px;color:#bae6fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Express Loyalty • 2x</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" onclick="toggleLang()" id="langBtn" class="btn btn-sm" style="background:rgba(255,255,255,0.16);color:#fff;">EN / ES</button>
+        <div style="text-align:right;">
+          <div id="topPts" style="font-size:15px;font-weight:900;color:#6bc048;">92 pts</div>
+          <div id="topLevel" style="font-size:12px;color:#e0f2fe;">Express Plus</div>
+        </div>
+      </div>
+    </header>
+
+    <main id="appMain" class="app-content"></main>
+
+    <nav class="bottom-nav">
+      <button type="button" id="nav-home" onclick="setTab('home')" class="nav-btn active">
+        <span>🏠</span><span id="lblHome">Home</span>
+      </button>
+      <button type="button" id="nav-services" onclick="setTab('services')" class="nav-btn">
+        <span>🧽</span><span id="lblServices">Bay / Order</span>
+      </button>
+      <button type="button" id="nav-rewards" onclick="setTab('rewards')" class="nav-btn">
+        <span>🎁</span><span id="lblRewards">Rewards</span>
+      </button>
+      <button type="button" id="nav-plan" onclick="setTab('plan')" class="nav-btn">
+        <span>💳</span><span id="lblPlan">Plan</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="modalHost" class="modal-backdrop hidden">
+    <div id="modalCard" class="modal-card"></div>
+  </div>
+  <div id="toastHost" class="toast hidden"></div>
+
+  <script src="./config.js"></script>
+  <script src="./js/core.js"></script>
+  <script>
+    const CFG = window.WASHUP_CONFIG;
+    const CORE = window.WASHUP_CORE;
+    let state = CORE.loadState();
+    let activeTab = "home";
+    let cancelDraft = { step: "reason", reason: "price", ladder: null, idx: 0 };
+
+    if (new URLSearchParams(location.search).has("clean")) {
+      document.getElementById("demoBar").classList.add("hidden");
+    }
+
+    // Support QR code bay link e.g. ?bay=5
+    const urlBay = parseInt(new URLSearchParams(location.search).get("bay"), 10);
+    if (urlBay >= 1 && urlBay <= CFG.business.vacuumBayCount) {
+      state.isParked = true;
+      state.selectedBay = urlBay;
+      activeTab = "services";
+      CORE.saveState(state);
+    }
+
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    const TEXT = {
+      en: {
+        home: "Home", services: "Bay / Order", rewards: "Rewards", plan: "Plan",
+        urgentTitle: "Need Immediate Staff Help?",
+        urgentSub: "Tap to alert a clocked-in WashUp attendant immediately",
+        parkedQ: "Are you currently parked at a vacuum bay?",
+        yesParked: "Yes, Parked at Bay",
+        noTunnel: "No, Currently in Tunnel",
+        supplies: "Order Supplies to Your Car ($0 On-Premises)",
+        bayAlerts: "Vacuum & Facility Alerts",
+        details: "Special Details & Associate Hand Dry",
+        joinBtn: "Purchase Unlimited Membership in Portal ↗"
+      },
+      es: {
+        home: "Inicio", services: "Bahía / Pedir", rewards: "Premios", plan: "Plan",
+        urgentTitle: "¿Necesita Ayuda Inmediata?",
+        urgentSub: "Toque para alertar de inmediato a un empleado en turno",
+        parkedQ: "¿Está estacionado en una bahía de aspiradora?",
+        yesParked: "Sí, en Bahía",
+        noTunnel: "No, en el Túnel",
+        supplies: "Pedir Productos a su Auto ($0 Uso en Sitio)",
+        bayAlerts: "Alertas de Bahía y Aspiradora",
+        details: "Detallado Especial y Secado a Mano",
+        joinBtn: "Comprar Membresía en el Portal ↗"
+      }
+    };
+
+    function tx(k) { return (TEXT[state.lang] && TEXT[state.lang][k]) || TEXT.en[k]; }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastHost");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function setTab(tb) {
+      activeTab = tb;
+      render();
+    }
+
+    function toggleLang() {
+      state.lang = state.lang === "en" ? "es" : "en";
+      CORE.saveState(state);
+      render();
+    }
+
+    function toggleBirthday() {
+      state.birthdayMonthActive = !state.birthdayMonthActive;
+      CORE.saveState(state);
+      render();
+      showToast(state.birthdayMonthActive ? "Birthday Month ON: 2x Points Active for ALL!" : "Birthday Month OFF");
+    }
+
+    function toggleWeekend() {
+      state.forceWeekend = !state.forceWeekend;
+      CORE.saveState(state);
+      render();
+    }
+
+    function setPersona(p) {
+      state.persona = p;
+      activeTab = "home";
+      if (p === "new") {
+        state.enrolled = false;
+        state.freeWashClaimed = false;
+        state.points = 0;
+        state.membershipStatus = "Guest";
+        state.vouchers = [];
+        state.ledger = [];
+      } else if (p === "rewards") {
+        state.enrolled = true;
+        state.freeWashClaimed = true;
+        state.points = 45; // Level 2 Shine Insider (10% off washes unlocked!)
+        state.membershipStatus = "Pay-Per-Wash";
+        state.birthdayGiftClaimed = false;
+        state.ledger = [
+          { label: "Ultimate WashUp ($25 x 1x)", pts: "+25", time: "4 days ago" },
+          { label: "Shine & Go ($15 x 1x)", pts: "+15", time: "2 weeks ago" },
+          { label: "WashUp Rewards Sign-Up Bonus", pts: "+5", time: "3 weeks ago" }
+        ];
+      } else {
+        state.enrolled = true;
+        state.freeWashClaimed = true;
+        state.points = 92; // Level 2 Express Plus (15% off Hand Dry, Rims, Mats & Headlights)
+        state.membershipStatus = "Active";
+        state.birthdayGiftClaimed = false;
+        state.ledger = [
+          { label: "Monthly Billing Renewal (Express 2x)", pts: "+25", time: "3 days ago" },
+          { label: "Rims Cleaning ($7 x 2x)", pts: "+14", time: "6 days ago" },
+          { label: "Daily Member Visit (1x/day)", pts: "+2", time: "6 days ago" },
+          { label: "Referral Verified (45+ days): Luis T.", pts: "+50", time: "2 weeks ago" }
+        ];
+      }
+      CORE.saveState(state);
+      render();
+    }
+
+    function enrollNewVisitor() {
+      const name = (document.getElementById("enrName").value || "").trim() || "New Guest";
+      const phone = (document.getElementById("enrPhone").value || "").trim();
+      const plate = (document.getElementById("enrPlate").value || "").trim().toUpperCase();
+      if (!phone || !plate) {
+        showToast("Enter mobile phone and license plate to claim your free wash.");
+        return;
+      }
+      state.customerName = name;
+      state.phone = phone;
+      state.plate = plate;
+      state.enrolled = true;
+      state.persona = "rewards";
+      state.freeWashClaimed = true;
+      state.points = CFG.pointsRules.signUpBonus;
+      const code = CORE.issueKioskVoucher(state, "FREE_QUICK_SPLASH", "Welcome Free Quick Splash ($10)", "First-Time Visitor Enrollment");
+      state.ledger = [{ label: "WashUp Rewards Sign-Up Bonus", pts: "+" + CFG.pointsRules.signUpBonus, time: "Just now" }];
+      CORE.saveState(state);
+      render();
+      showToast("Enrolled! +5 pts & Free Quick Splash Kiosk Code: " + code);
+    }
+
+    function openUrgentHelpModal() {
+      const box = document.getElementById("modalCard");
+      box.innerHTML = `
+        <div class="modal-head" style="background:#991b1b;">
+          <div>
+            <div style="font-size:12px;color:#fecaca;font-weight:700;">HIGH PRIORITY DISPATCH</div>
+            <div style="font-size:16px;font-weight:900;">${tx("urgentTitle")}</div>
+          </div>
+          <button type="button" onclick="closeModal()" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;">Close</button>
+        </div>
+        <div class="modal-body">
+          <div style="font-size:12px;color:#475569;">Select where you need an attendant immediately. Clocked-in staff get an instant audio &amp; push alert:</div>
+          <button type="button" onclick="sendUrgentAlert('Gate Not Opening at Entrance', 'Entrance Barrier Gate')" class="btn btn-danger btn-full" style="justify-content:flex-start;">
+            🚧 Lane Gate Not Opening
+          </button>
+          <div class="card" style="padding:10px;">
+            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🖥️ Need Help at Kiosk</div>
+            <div class="grid-2">
+              <button type="button" onclick="sendUrgentAlert('Need Help at Kiosk (Lane 1)', 'Kiosk Lane 1')" class="btn btn-soft-red btn-sm">Lane 1 Kiosk</button>
+              <button type="button" onclick="sendUrgentAlert('Need Help at Kiosk (Lane 2)', 'Kiosk Lane 2')" class="btn btn-soft-red btn-sm">Lane 2 Kiosk</button>
+            </div>
+          </div>
+          <button type="button" onclick="sendUrgentAlert('At Tunnel Entrance — No Attendant Present', 'Tunnel Prep Entrance')" class="btn btn-danger btn-full" style="justify-content:flex-start;">
+            🚗 At Tunnel — No Attendant Here
+          </button>
+          <div class="card" style="padding:10px;">
+            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🧽 Vacuum Area — Immediate Help</div>
+            <div style="display:flex;gap:6px;">
+              <select id="urgentBaySel" class="select" style="width:110px;">
+                ${Array.from({ length: CFG.business.vacuumBayCount }, (_, i) => `<option value="${i + 1}" ${state.selectedBay === i + 1 ? "selected" : ""}>Bay #${i + 1}</option>`).join("")}
+              </select>
+              <input id="urgentNote" class="input" placeholder="Optional note (e.g. spill, stuck hose)" />
+            </div>
+            <button type="button" onclick="sendVacuumUrgent()" class="btn btn-danger btn-full btn-sm" style="margin-top:8px;">Alert Staff to Vacuum Area</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("modalHost").classList.remove("hidden");
+    }
+
+    function sendUrgentAlert(title, loc) {
+      const tk = CORE.addTicket(state, { priority: "urgent", title: "URGENT: " + title, location: loc });
+      CORE.saveState(state);
+      closeModal();
+      render();
+      showToast("URGENT alert sent (" + tk.id + ")! Clocked-in staff notified.");
+    }
+
+    function sendVacuumUrgent() {
+      const bay = document.getElementById("urgentBaySel").value;
+      const note = document.getElementById("urgentNote").value.trim();
+      const tk = CORE.addTicket(state, {
+        priority: "urgent",
+        title: "URGENT: Vacuum Area Help" + (note ? " (" + note + ")" : ""),
+        location: "Vacuum Bay #" + bay
+      });
+      CORE.saveState(state);
+      closeModal();
+      render();
+      showToast("URGENT vacuum alert sent (" + tk.id + ") to Bay #" + bay);
+    }
+
+    function getCurrentLocationLabel() {
+      if (state.isParked) return "Bay #" + state.selectedBay;
+      return "In Tunnel: " + (state.carColor || "Unknown") + " " + (state.carMake || "Vehicle");
+    }
+
+    function orderSupply(supplyId) {
+      if (!state.isParked && (!state.carMake.trim() || !state.carColor.trim())) {
+        showToast("Please enter your Car Make and Color first.");
+        return;
+      }
+      const item = CFG.supplies.find((s) => s.id === supplyId);
+      let label = item.name;
+      if (supplyId === "fragrance") label = "Car Air Fragrance — " + state.fragranceScent;
+      const tk = CORE.addTicket(state, {
+        priority: "supply",
+        title: "Bring Supply: " + label,
+        location: getCurrentLocationLabel()
+      });
+      CORE.saveState(state);
+      render();
+      showToast("Supply ordered (" + tk.id + ") → " + tk.location);
+    }
+
+    function sendBayAlert(issue) {
+      const loc = state.isParked ? "Bay #" + state.selectedBay : "Vacuum / Prep Area";
+      const tk = CORE.addTicket(state, { priority: "supply", title: issue, location: loc });
+      CORE.saveState(state);
+      render();
+      showToast("Alert sent (" + tk.id + "): " + issue);
+    }
+
+    function openDetailPayModal(detailId) {
+      if (!state.isParked && (!state.carMake.trim() || !state.carColor.trim())) {
+        showToast("Enter Car Make and Color so our associate finds you out of the tunnel!");
+        return;
+      }
+      const d = CFG.specialDetails.find((x) => x.id === detailId);
+      const pricing = CORE.getDetailPriceForUser(state, d);
+      const baseMult = state.persona === "express" ? CFG.pointsRules.memberDetailPerDollar : CFG.pointsRules.nonMemberPerDollar;
+      const mult = state.birthdayMonthActive ? baseMult * CFG.pointsRules.birthdayMonthMultiplier : baseMult;
+      const ptsEarned = Math.round(pricing.finalPrice * mult);
+
+      const box = document.getElementById("modalCard");
+      box.innerHTML = `
+        <div class="modal-head">
+          <div>
+            <div style="font-size:12px;color:#bae6fd;font-weight:700;">In-App Service Checkout</div>
+            <div style="font-size:16px;font-weight:900;">${d.name}</div>
+          </div>
+          <button type="button" onclick="closeModal()" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;">Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="card" style="background:#f8fafc;">
+            <div class="row-between" style="font-size:12px;margin-bottom:4px;"><span>Location:</span><strong>${getCurrentLocationLabel()}</strong></div>
+            <div class="row-between" style="font-size:12px;margin-bottom:4px;"><span>Base Price:</span><strong>$${pricing.base.toFixed(2)}</strong></div>
+            ${pricing.discPct > 0 ? `<div class="row-between" style="font-size:12px;color:#166534;margin-bottom:4px;"><span>Level Discount (${pricing.discPct}%):</span><strong>-$${(pricing.base - pricing.finalPrice).toFixed(2)}</strong></div>` : ""}
+            <div class="row-between" style="font-size:12px;color:#0b4f9c;margin-bottom:4px;"><span>Points Earned (${mult}x):</span><strong>+${ptsEarned} pts</strong></div>
+            <div class="row-between" style="font-size:15px;font-weight:900;border-top:1px solid #cbd5e1;padding-top:6px;margin-top:6px;">
+              <span>Total:</span><span style="color:#0b4f9c;">$${pricing.finalPrice.toFixed(2)}</span>
+            </div>
+          </div>
+          <div style="font-size:12px;color:#475569;">Paying immediately alerts clocked-in associates with your ${state.isParked ? "bay number" : "car make &amp; color"} and PAID badge.</div>
+          <button type="button" onclick="confirmDetailPayment('${d.id}', ${pricing.finalPrice}, ${ptsEarned})" class="btn btn-green btn-full">
+            Pay $${pricing.finalPrice.toFixed(2)} (Apple Pay / Card) &amp; Alert Staff
+          </button>
+        </div>
+      `;
+      document.getElementById("modalHost").classList.remove("hidden");
+    }
+
+    function confirmDetailPayment(detailId, amount, ptsEarned) {
+      const d = CFG.specialDetails.find((x) => x.id === detailId);
+      if (state.enrolled) {
+        state.points += ptsEarned;
+        state.ledger.unshift({
+          label: d.name + " ($" + amount.toFixed(2) + (state.birthdayMonthActive ? " • Bday 2x" : "") + ")",
+          pts: "+" + ptsEarned,
+          time: "Just now"
+        });
+      }
+      const tk = CORE.addTicket(state, {
+        priority: "paid",
+        title: d.name,
+        price: "$" + amount.toFixed(2),
+        paid: true,
+        location: getCurrentLocationLabel()
+      });
+      CORE.saveState(state);
+      closeModal();
+      render();
+      showToast("Paid $" + amount.toFixed(2) + "! Staff alerted (" + tk.id + ") + " + ptsEarned + " pts earned.");
+    }
+
+    function redeemCatalogItem(itemId) {
+      const list = state.persona === "express" ? CFG.rewardsCatalog.member : CFG.rewardsCatalog.nonMember;
+      const item = list.find((x) => x.id === itemId);
+      if (!item) return;
+
+      if (item.weekendOnly && !CORE.isWeekendNow(state)) {
+        showToast("Free member popcorn is available Saturdays & Sundays!");
+        return;
+      }
+      if (item.kind === "popcorn" && state.persona !== "express") {
+        if (state.popcornClaimedDate !== CORE.todayStr()) {
+          state.popcornClaimedDate = CORE.todayStr();
+          state.popcornClaimedTodayBags = 0;
+        }
+        if (state.popcornClaimedTodayBags >= CFG.pointsRules.popcornNonMemberMaxPerCar) {
+          showToast("Limit reached: maximum 4 popcorn bags per car today.");
+          return;
+        }
+      }
+      if (state.points < item.cost) {
+        showToast("You need " + (item.cost - state.points) + " more points.");
+        return;
+      }
+
+      state.points -= item.cost;
+      if (item.kind === "popcorn" && state.persona !== "express") {
+        state.popcornClaimedTodayBags += 1;
+      }
+
+      if (item.kioskVoucher) {
+        const code = CORE.issueKioskVoucher(state, item.voucherType, item.title, "Redeemed (" + item.cost + " pts)");
+        showToast("Kiosk Voucher Ready: " + code);
+      } else {
+        const code = "WUP-APP-" + Math.floor(1000 + Math.random() * 9000);
+        state.vouchers.unshift({ id: "V-" + Date.now(), code, title: item.title, sourceNote: "Show Attendant / Booth", status: "ISSUED" });
+        if (item.kind === "popcorn") {
+          CORE.addTicket(state, { priority: "supply", title: "Popcorn Redemption: " + item.title, location: getCurrentLocationLabel() });
+        }
+        showToast("Redeemed! Show code " + code + " to attendant.");
+      }
+
+      state.ledger.unshift({ label: "Redeemed: " + item.title, pts: "-" + item.cost, time: "Just now" });
+      CORE.saveState(state);
+      render();
+    }
+
+    function claimBirthdayPerk() {
+      if (state.birthdayGiftClaimed) return;
+      state.birthdayGiftClaimed = true;
+      if (state.persona === "express") {
+        const pts = CFG.pointsRules.memberBirthdayBonusPoints;
+        state.points += pts;
+        state.ledger.unshift({ label: "Birthday Month Member Bonus Points", pts: "+" + pts, time: "Just now" });
+        showToast("Happy Birthday! +" + pts + " Express Loyalty points added (+ 2x all month)!");
+      } else {
+        const code = CORE.issueKioskVoucher(state, "FREE_ULTIMATE", "Birthday Gift: Free Ultimate WashUp ($25)", "Birthday Reward");
+        state.vouchers.unshift({
+          id: "V-BDAY-" + Date.now(),
+          code: "BDAY-50ADD",
+          title: "Birthday 50% Off Any Added Service",
+          sourceNote: "Valid during birthday month",
+          status: "ISSUED"
+        });
+        state.ledger.unshift({ label: "Birthday Gift: Free Ultimate + 50% Off Add-On", pts: "GIFT", time: "Just now" });
+        showToast("Birthday Gifts Unlocked! Free Ultimate Wash (" + code + ") + 50% Off Add-On!");
+      }
+      CORE.saveState(state);
+      render();
+    }
+
+    // 3-Step Tenure & Visit-Aware Save Flow
+    function openCancelFlow() {
+      cancelDraft = { step: "reason", reason: "price", ladder: null, idx: 0 };
+      renderCancelModal();
+      document.getElementById("modalHost").classList.remove("hidden");
+    }
+
+    function renderCancelModal() {
+      const box = document.getElementById("modalCard");
+      if (cancelDraft.step === "reason") {
+        const plan = CORE.getPlan(state.planId);
+        const val = state.washesLast30Days * plan.singlePrice;
+        box.innerHTML = `
+          <div class="modal-head">
+            <div>
+              <div style="font-size:12px;color:#bae6fd;font-weight:700;">WashAssist Account Retention</div>
+              <div style="font-size:16px;font-weight:900;">Manage / Cancel Plan</div>
+            </div>
+            <button type="button" onclick="closeModal()" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;">Close</button>
+          </div>
+          <div class="modal-body">
+            <div class="card" style="background:#f0fdf4;border-color:#86efac;">
+              <div style="font-size:12px;font-weight:800;color:#166534;">Live WashAssist History (${state.monthsWithUs} mo with WashUp)</div>
+              <div style="font-size:12px;color:#14532d;margin-top:2px;">
+                <strong>${state.washesLast30Days} washes</strong> in last 30 days = <strong>$${val} single-wash value</strong> vs <strong>$${plan.monthlyPrice}/mo</strong>.
+              </div>
+            </div>
+            <div>
+              <label class="label">Why are you thinking of cancelling?</label>
+              <select id="cReason" class="select">
+                <option value="price">Too expensive right now</option>
+                <option value="unused">Not using enough / Traveling</option>
+                <option value="moving">Moving</option>
+                <option value="vehicle">Sold or changed vehicle</option>
+                <option value="quality">Unhappy with wash quality</option>
+              </select>
+            </div>
+            <div style="font-size:12px;color:#475569;background:#f8fafc;padding:9px;border-radius:10px;border:1px solid #e2e8f0;">
+              <strong>1x/Year Discount Eligibility:</strong>
+              15%: ${CORE.isOfferAvailableThisYear(state, "15") ? "Ready" : "Used"} &bull;
+              30%: ${CORE.isOfferAvailableThisYear(state, "30") ? "Ready" : "Used"} &bull;
+              50%: ${CORE.isOfferAvailableThisYear(state, "50") ? "Ready" : "Used"}
+            </div>
+            <button type="button" onclick="startSaveLadder()" class="btn btn-primary btn-full">Continue</button>
+          </div>
+        `;
+      } else if (cancelDraft.step === "offer") {
+        const offer = cancelDraft.ladder.offers[cancelDraft.idx];
+        const total = cancelDraft.ladder.offers.length;
+        box.innerHTML = `
+          <div class="modal-head">
+            <div>
+              <div style="font-size:12px;color:#6bc048;font-weight:800;">Save Offer ${cancelDraft.idx + 1} of ${total}</div>
+              <div style="font-size:16px;font-weight:900;">Before You Go…</div>
+            </div>
+            <button type="button" onclick="closeModal()" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;">Keep Plan</button>
+          </div>
+          <div class="modal-body">
+            <div style="font-size:12px;color:#0f172a;background:#f1f5f9;padding:10px;border-radius:10px;">
+              <strong>${cancelDraft.ladder.insightTitle}:</strong> ${cancelDraft.ladder.insightBody}
+            </div>
+            <div class="card" style="border:2px solid #6bc048;background:#f0fdf4;">
+              <span class="badge badge-green">${offer.badge}</span>
+              <div style="font-size:15px;font-weight:900;margin-top:6px;color:#052e16;">${offer.title}</div>
+              <div style="font-size:12px;color:#14532d;margin-top:4px;">${offer.desc}</div>
+            </div>
+            <button type="button" onclick="acceptSaveOffer()" class="btn btn-green btn-full">${offer.actionLabel}</button>
+            <button type="button" onclick="declineSaveOffer()" class="btn btn-outline btn-full">
+              ${cancelDraft.idx + 1 < total ? "No thanks, continue to cancel" : "No thanks, proceed to final cancel"}
+            </button>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="modal-head" style="background:#991b1b;">
+            <div>
+              <div style="font-size:12px;color:#fecaca;font-weight:700;">All Save Offers Presented</div>
+              <div style="font-size:16px;font-weight:900;">Confirm Cancellation</div>
+            </div>
+            <button type="button" onclick="closeModal()" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;">Stay Active</button>
+          </div>
+          <div class="modal-body">
+            <div style="font-size:12px;color:#334155;">All ${cancelDraft.ladder.offers.length} save attempts were shown. Confirming sends the cancel webhook/request to WashAssist (or opens <code>portalv3.wash.me/washup</code>).</div>
+            <button type="button" onclick="finalizeCancel()" class="btn btn-danger btn-full">Confirm Membership Cancellation</button>
+            <button type="button" onclick="closeModal()" class="btn btn-outline btn-full">Keep My Express Loyalty Plan</button>
+          </div>
+        `;
+      }
+    }
+
+    function startSaveLadder() {
+      const reason = document.getElementById("cReason").value;
+      cancelDraft.reason = reason;
+      cancelDraft.ladder = CORE.buildSmartSaveLadder(state, reason);
+      cancelDraft.idx = 0;
+      cancelDraft.step = "offer";
+      renderCancelModal();
+    }
+
+    function acceptSaveOffer() {
+      const offer = cancelDraft.ladder.offers[cancelDraft.idx];
+      if (offer.tierKey) state.usedAnnualOffers[offer.tierKey] = Date.now();
+      if (offer.id.includes("pause")) state.membershipStatus = "Paused (2 mo)";
+      CORE.addTicket(state, { priority: "save", title: "Save Accepted: " + offer.title, location: "WashAssist Account" });
+      state.micrologicLogs.unshift({
+        dir: "OUTBOUND",
+        endpoint: "POST /washassist/membership/save-offer",
+        summary: "Member saved on Step " + (cancelDraft.idx + 1) + ": " + offer.title,
+        payload: { plate: state.plate, reason: cancelDraft.reason, offerId: offer.id, washes30d: state.washesLast30Days, monthsWithUs: state.monthsWithUs },
+        ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      CORE.saveState(state);
+      closeModal();
+      render();
+      showToast("Awesome! Applied: " + offer.title);
+    }
+
+    function declineSaveOffer() {
+      if (cancelDraft.idx + 1 < cancelDraft.ladder.offers.length) {
+        cancelDraft.idx += 1;
+        renderCancelModal();
+      } else {
+        cancelDraft.step = "final";
+        renderCancelModal();
+      }
+    }
+
+    function finalizeCancel() {
+      state.membershipStatus = "Cancelled";
+      CORE.addTicket(state, { priority: "urgent", title: "Member Cancelled After All Save Offers (" + cancelDraft.reason + ")", location: "WashAssist Portal" });
+      state.micrologicLogs.unshift({
+        dir: "OUTBOUND",
+        endpoint: "POST /washassist/membership/cancel",
+        summary: "Cancellation confirmed after " + cancelDraft.ladder.offers.length + " declined save offers.",
+        payload: { plate: state.plate, reason: cancelDraft.reason, saveOffersDeclined: cancelDraft.ladder.offers.length },
+        ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      CORE.saveState(state);
+      closeModal();
+      render();
+      showToast("Membership cancellation logged with WashAssist.");
+    }
+
+    function closeModal() {
+      document.getElementById("modalHost").classList.add("hidden");
+    }
+
+    function renderHome() {
+      const lvl = CORE.getLevelInfo(state);
+      const isExp = state.persona === "express";
+      const isNew = state.persona === "new" && !state.enrolled;
+      const dailyClaimed = state.dailyMemberVisitDate === CORE.todayStr();
+      const verifiedRefs = state.referrals.filter((r) => r.status === "verified").length;
+
+      return `
+        <!-- Immediate Staff Attention Card -->
+        <div class="urgent-card">
+          <div class="row-between">
+            <div>
+              <div style="font-size:14px;font-weight:900;">🚨 ${tx("urgentTitle")}</div>
+              <div style="font-size:12px;color:#fee2e2;">${tx("urgentSub")}</div>
+            </div>
+            <button type="button" onclick="openUrgentHelpModal()" class="btn btn-sm" style="background:#ffffff;color:#991b1b;flex-shrink:0;">Get Help</button>
+          </div>
+        </div>
+
+        ${isNew ? `
+          <div class="hero-card stack-sm">
+            <span class="badge badge-green">FIRST-TIME VISITOR GIFT</span>
+            <div style="font-size:17px;font-weight:900;line-height:1.2;">Get a FREE Quick Splash Wash ($10) + ${CFG.pointsRules.signUpBonus} Sign-Up Pts!</div>
+            <div style="font-size:12px;color:#e0f2fe;">Enroll in WashUp Rewards (1x) to get your single-use kiosk barcode.</div>
+            <div class="stack-xs">
+              <input id="enrName" class="input" placeholder="Your Name (e.g. Alex R.)" />
+              <input id="enrPhone" class="input" type="tel" value="832-555-0199" placeholder="Mobile Phone" />
+              <input id="enrPlate" class="input" value="TX-NEW26" placeholder="License Plate #" style="text-transform:uppercase;" />
+              <button type="button" onclick="enrollNewVisitor()" class="btn btn-green btn-full">Enroll &amp; Claim Free Wash</button>
+            </div>
+          </div>
+        ` : `
+          <div class="hero-card ${isExp ? "member" : ""} stack-sm">
+            <div class="row-between">
+              <div>
+                <span class="badge ${isExp ? "badge-green" : "badge-sky"}">
+                  ${isExp ? "EXPRESS LOYALTY • 2X" : "WASHUP REWARDS • 1X"}
+                </span>
+                <div style="font-size:28px;font-weight:900;margin-top:4px;">${state.points} <span style="font-size:14px;color:#bae6fd;">pts</span></div>
+                <div style="font-size:12px;color:#e0f2fe;">Level ${lvl.current.level}: <strong>${lvl.current.name}</strong> &bull; ${state.plate}</div>
+              </div>
+              <div style="background:#fff;color:#0d2b56;padding:6px;border-radius:12px;text-align:center;">
+                <svg width="48" height="48" viewBox="0 0 24 24"><path fill="#0d2b56" d="M3 3h7v7H3V3zm2 2v3h3V5H5zm9-2h7v7h-7V3zm2 2v3h3V5h-3zM3 14h7v7H3v-7zm2 2v3h3v-3H5zm9-2h3v3h-3v-3zm4 0h3v3h-3v-3zm-4 4h3v3h-3v-3zm4 0h3v3h-3v-3z"/></svg>
+                <div style="font-size:12px;font-weight:900;">ID</div>
+              </div>
+            </div>
+            <div>
+              <div class="row-between" style="font-size:12px;color:#e0f2fe;margin-bottom:4px;">
+                <span>${lvl.next ? ("Next: " + lvl.next.name + " (" + lvl.next.minPoints + " pts)") : "Top Level Reached!"}</span>
+                <span>${isExp ? (dailyClaimed ? "Visit today: 1/1" : "Visit today: 0/1") : "1 pt / $1 spent"}</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:${lvl.pct}%"></div></div>
+            </div>
+          </div>
+        `}
+
+        ${state.birthdayMonthActive ? `
+          <div class="card" style="background:#fef3c7;border-color:#f59e0b;">
+            <div class="row-between">
+              <div>
+                <div style="font-size:13px;font-weight:900;color:#92400e;">🎂 Birthday Month Active (2x Points for ALL!)</div>
+                <div style="font-size:12px;color:#78350f;">${isExp ? "+50 Birthday Member Points ready" : "Free Ultimate Wash + 50% Off Added Service"}</div>
+              </div>
+              <button type="button" onclick="claimBirthdayPerk()" class="btn btn-sm ${state.birthdayGiftClaimed ? "btn-disabled" : "btn-primary"}">${state.birthdayGiftClaimed ? "Claimed ✓" : "Claim Gift"}</button>
+            </div>
+          </div>
+        ` : ""}
+
+        <!-- Current Level Perks -->
+        ${state.enrolled ? `
+          <div class="card stack-xs">
+            <div class="row-between">
+              <h2 class="section-title">Your Level ${lvl.current.level} Perks (${lvl.current.name})</h2>
+              <button type="button" onclick="setTab('rewards')" class="btn btn-sm btn-outline">All Rewards</button>
+            </div>
+            ${lvl.current.perks.map((pk) => `<div style="font-size:12px;color:#334155;">✓ ${pk}</div>`).join("")}
+          </div>
+        ` : ""}
+
+        <!-- Quick Actions -->
+        <div class="grid-2">
+          <button type="button" onclick="setTab('services')" class="card" style="text-align:left;">
+            <div style="font-size:20px;">🧴</div>
+            <div style="font-size:13px;font-weight:800;">Order Supplies</div>
+            <div class="muted">APC, Glass, Fragrance</div>
+          </button>
+          <button type="button" onclick="setTab('services')" class="card" style="text-align:left;">
+            <div style="font-size:20px;">✨</div>
+            <div style="font-size:13px;font-weight:800;">Special Details</div>
+            <div class="muted">Dry, Mats, Rims, Lights</div>
+          </button>
+          <button type="button" onclick="setTab('rewards')" class="card" style="text-align:left;">
+            <div style="font-size:20px;">🍿</div>
+            <div style="font-size:13px;font-weight:800;">Popcorn &amp; Perks</div>
+            <div class="muted">${isExp ? "Free Sat–Sun Member" : "5 pts/bag (Max 4/car)"}</div>
+          </button>
+          <button type="button" onclick="setTab('rewards')" class="card" style="text-align:left;">
+            <div style="font-size:20px;">🤝</div>
+            <div style="font-size:13px;font-weight:800;">Referrals (${verifiedRefs}/5)</div>
+            <div class="muted">4th=50% Off • 5th=Free Mo</div>
+          </button>
+        </div>
+
+        ${!isExp ? `
+          <div class="card stack-xs" style="border-color:#6bc048;">
+            <div style="font-size:13px;font-weight:900;color:#0b4f9c;">Upgrade to Express Loyalty (2x Points)</div>
+            <div class="muted">Unlimited washes from $19.99/mo + Free Weekend Popcorn + Detail Discounts at Level 2+.</div>
+            <a href="${CFG.business.portalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-green btn-full">${tx("joinBtn")}</a>
+          </div>
+        ` : ""}
+
+        <div class="card" style="padding:10px;display:flex;align-items:center;gap:10px;">
+          <img src="./assets/store-front.jpg" alt="WashUp Express Store" style="width:72px;height:52px;object-fit:cover;border-radius:10px;" />
+          <div style="font-size:12px;">
+            <strong>WashUp Express — Houston</strong>
+            <div class="muted">${CFG.business.address}</div>
+            <div class="muted">Call: ${CFG.business.phone}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderServices() {
+      const lvl = CORE.getLevelInfo(state).current;
+      const bays = Array.from({ length: CFG.business.vacuumBayCount }, (_, i) => i + 1).map((n) => `
+        <button type="button" onclick="state.selectedBay=${n};CORE.saveState(state);render();" class="bay-btn ${state.selectedBay === n ? "active" : ""}">#${n}</button>
+      `).join("");
+
+      return `
+        <!-- Urgent Attention Button -->
+        <button type="button" onclick="openUrgentHelpModal()" class="btn btn-danger btn-full">
+          🚨 ${tx("urgentTitle")} (Gate / Kiosk / Tunnel / Vac)
+        </button>
+
+        <!-- Parked vs In Tunnel Selector -->
+        <div class="card stack-sm">
+          <h2 class="section-title">${tx("parkedQ")}</h2>
+          <div class="grid-2">
+            <button type="button" onclick="state.isParked=true;CORE.saveState(state);render();" class="btn btn-sm ${state.isParked ? "btn-primary" : "btn-outline"}">${tx("yesParked")}</button>
+            <button type="button" onclick="state.isParked=false;CORE.saveState(state);render();" class="btn btn-sm ${!state.isParked ? "btn-primary" : "btn-outline"}">${tx("noTunnel")}</button>
+          </div>
+          ${state.isParked ? `
+            <div>
+              <div class="muted" style="margin-bottom:6px;">Tap your vacuum bay # (or scan bay QR sticker):</div>
+              <div class="grid-6">${bays}</div>
+            </div>
+          ` : `
+            <div class="grid-2">
+              <div>
+                <label class="label">Car Make &amp; Model</label>
+                <input class="input" value="${state.carMake}" oninput="state.carMake=this.value;CORE.saveState(state,false);" placeholder="Honda Accord" />
+              </div>
+              <div>
+                <label class="label">Car Color</label>
+                <input class="input" value="${state.carColor}" oninput="state.carColor=this.value;CORE.saveState(state,false);" placeholder="White" />
+              </div>
+            </div>
+          `}
+        </div>
+
+        <!-- Order Supplies -->
+        <div class="card stack-sm">
+          <h2 class="section-title">${tx("supplies")}</h2>
+          <div class="grid-2">
+            <button type="button" onclick="orderSupply('apc')" class="btn btn-outline" style="flex-direction:column;align-items:flex-start;text-align:left;padding:10px;">
+              <span>All Purpose Cleaner</span>
+              <span class="muted" style="font-weight:500;">32 oz spray bottle</span>
+            </button>
+            <button type="button" onclick="orderSupply('window')" class="btn btn-outline" style="flex-direction:column;align-items:flex-start;text-align:left;padding:10px;">
+              <span>Window Cleaner</span>
+              <span class="muted" style="font-weight:500;">32 oz streak-free</span>
+            </button>
+          </div>
+          <div class="card" style="background:#f8fafc;padding:10px;">
+            <div class="row-between" style="margin-bottom:6px;">
+              <strong style="font-size:12px;">Car Air Fragrance</strong>
+              <select class="select" style="width:auto;padding:5px 8px;font-size:12px;" onchange="state.fragranceScent=this.value;CORE.saveState(state,false);">
+                <option ${state.fragranceScent.includes("Cherry") ? "selected" : ""}>Cherry Scent (24 oz)</option>
+                <option ${state.fragranceScent.includes("New Car") ? "selected" : ""}>New Car Scent (32 oz)</option>
+              </select>
+            </div>
+            <button type="button" onclick="orderSupply('fragrance')" class="btn btn-primary btn-sm btn-full">Bring Fragrance to ${state.isParked ? "Bay #" + state.selectedBay : "My Car"}</button>
+          </div>
+          <button type="button" onclick="orderSupply('tire_shine')" class="btn btn-outline btn-sm btn-full">+ Request Tire Shine Bottle (32 oz)</button>
+        </div>
+
+        <!-- Vacuum & Facility Alerts -->
+        <div class="card stack-sm">
+          <h2 class="section-title">${tx("bayAlerts")}</h2>
+          <div class="grid-3">
+            <button type="button" onclick="sendBayAlert('More Towels Needed')" class="btn btn-sm" style="background:#fef3c7;color:#92400e;">🧺 Need Towels</button>
+            <button type="button" onclick="sendBayAlert('Vacuum Is Clogged')" class="btn btn-sm" style="background:#fee2e2;color:#991b1b;">🔌 Vac Clogged</button>
+            <button type="button" onclick="sendBayAlert('Trash Is Full')" class="btn btn-sm" style="background:#fef3c7;color:#92400e;">🗑️ Trash Full</button>
+          </div>
+        </div>
+
+        <!-- Special Details (Affordable Market Pricing + Level Discounts) -->
+        <div class="card stack-sm">
+          <div class="row-between">
+            <h2 class="section-title">${tx("details")}</h2>
+            ${lvl.detailDiscountPct ? `<span class="badge badge-emerald">${lvl.detailDiscountPct}% Level Disc.</span>` : ""}
+          </div>
+          ${CFG.specialDetails.map((d) => {
+            const p = CORE.getDetailPriceForUser(state, d);
+            return `
+              <div class="row-between" style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+                <div style="min-width:0;padding-right:8px;">
+                  <div style="font-size:13px;font-weight:800;">${state.lang === "es" ? d.nameEs : d.name}</div>
+                  <div class="muted">${state.lang === "es" ? d.descEs : d.desc}</div>
+                </div>
+                <button type="button" onclick="openDetailPayModal('${d.id}')" class="btn btn-green btn-sm" style="flex-shrink:0;">
+                  ${p.discPct > 0 ? `<s style="opacity:.6;font-weight:600;">$${p.base}</s> ` : ""}$${p.finalPrice.toFixed(2)}
+                </button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <!-- Live Customer Order Status -->
+        ${state.tickets.length ? `
+          <div class="card stack-xs">
+            <h2 class="section-title">Live Dispatch Updates</h2>
+            ${state.tickets.slice(0, 4).map((tk) => `
+              <div class="row-between" style="font-size:12px;padding:6px 0;border-bottom:1px solid #f1f5f9;">
+                <div style="min-width:0;">
+                  <strong>${tk.title}</strong>
+                  <div class="muted">${tk.location}${tk.assignee ? " • " + tk.assignee : ""}</div>
+                </div>
+                <span class="badge ${tk.status === "Completed" ? "badge-emerald" : tk.status === "On My Way" ? "badge-sky" : "badge-amber"}">${tk.status}</span>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+      `;
+    }
+
+    function renderRewards() {
+      const isExp = state.persona === "express";
+      const catalog = isExp ? CFG.rewardsCatalog.member : CFG.rewardsCatalog.nonMember;
+      const verifiedCount = state.referrals.filter((r) => r.status === "verified").length;
+      const bagsLeft = Math.max(0, CFG.pointsRules.popcornNonMemberMaxPerCar - (state.popcornClaimedDate === CORE.todayStr() ? state.popcornClaimedTodayBags : 0));
+      const wknd = CORE.isWeekendNow(state);
+
+      return `
+        <div class="hero-card ${isExp ? "member" : ""} row-between">
+          <div>
+            <div style="font-size:12px;color:#bae6fd;">Available Points (${isExp ? "Express 2x" : "Rewards 1x"})</div>
+            <div style="font-size:26px;font-weight:900;color:#6bc048;">${state.points} pts</div>
+            <div style="font-size:12px;color:#e0f2fe;">${state.birthdayMonthActive ? "🎂 Birthday 2x Month Active!" : (isExp ? "Weekend Popcorn: " + (wknd ? "FREE Today" : "Sat–Sun Only") : "Popcorn today: " + bagsLeft + "/4 bags left")}</div>
+          </div>
+          <div style="text-align:right;font-size:12px;">
+            <div>Your Referral Code</div>
+            <div class="voucher-chip" style="margin-top:4px;">WASH-${state.plate}</div>
+          </div>
+        </div>
+
+        <!-- Redeemable Catalog (Only current WashUp offerings) -->
+        <div class="card stack-sm">
+          <h2 class="section-title">Redeem Rewards (Discounts, Upgrades &amp; Popcorn)</h2>
+          <div class="muted">All rewards use what WashUp offers on site — kiosk codes work once and lock immediately.</div>
+          ${catalog.map((item) => {
+            const disabled = state.points < item.cost || (item.weekendOnly && !wknd);
+            return `
+              <div class="row-between" style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+                <div style="min-width:0;padding-right:8px;">
+                  <div style="font-size:13px;font-weight:800;">${item.title}</div>
+                  <div class="muted">${item.cost === 0 ? "FREE (Sat–Sun Active Member)" : (item.cost + " pts")}${item.kioskVoucher ? " • Kiosk Voucher" : ""}</div>
+                </div>
+                <button type="button" onclick="redeemCatalogItem('${item.id}')" class="btn btn-sm ${disabled ? "btn-disabled" : "btn-primary"}" style="flex-shrink:0;">
+                  ${item.cost === 0 ? "Claim" : "Redeem"}
+                </button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <!-- Referral 45-Day Rule + 4th/5th Milestone -->
+        <div class="card stack-sm">
+          <div class="row-between">
+            <h2 class="section-title">Refer &amp; Earn (45-Day Rule)</h2>
+            <span class="badge badge-sky">${verifiedCount} Verified</span>
+          </div>
+          <div class="muted">
+            Referred friends must <strong>NOT cancel within 45 days</strong> before points &amp; milestones unlock.
+            <strong>Every 4th referral = 50% Off</strong> &bull; <strong>5th referral = 1 Month FREE!</strong>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center;font-size:12px;">
+            ${[1, 2, 3, 4, 5].map((n) => {
+              const hit = verifiedCount >= n;
+              const tag = n === 4 ? "50% Off" : n === 5 ? "1 Mo FREE" : ("Ref #" + n);
+              return `<div style="padding:6px 2px;border-radius:10px;border:1px solid ${hit ? "#4d9a2e" : "#cbd5e1"};background:${hit ? "#dcfce7" : "#f8fafc"};font-weight:800;">${hit ? "✓ " : ""}${tag}</div>`;
+            }).join("")}
+          </div>
+          <div class="stack-xs">
+            ${state.referrals.map((r) => `
+              <div class="row-between" style="font-size:12px;padding:4px 0;border-bottom:1px solid #f1f5f9;">
+                <span><strong>${r.name}</strong> (${r.daysActive} days)</span>
+                <span class="badge ${r.status === "verified" ? "badge-emerald" : "badge-amber"}">${r.status === "verified" ? "Verified 45d+ ✓" : "Pending (" + r.daysActive + "/45d)"}</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- Active Single-Use Vouchers -->
+        ${state.vouchers.length ? `
+          <div class="card stack-xs">
+            <h2 class="section-title">My Single-Use Vouchers</h2>
+            ${state.vouchers.map((v) => `
+              <div class="row-between" style="padding:8px;border-radius:10px;background:${v.status === "REDEEMED" ? "#f1f5f9" : "#f0fdf4"};border:1px solid ${v.status === "REDEEMED" ? "#cbd5e1" : "#86efac"};">
+                <div>
+                  <div style="font-size:12px;font-weight:800;">${v.title}</div>
+                  <div class="muted">${v.sourceNote} &bull; ${v.status}</div>
+                </div>
+                <span class="voucher-chip">${v.code}</span>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+
+        <!-- Points Ledger -->
+        <div class="card stack-xs">
+          <h2 class="section-title">Points History</h2>
+          ${state.ledger.length ? state.ledger.slice(0, 6).map((l) => `
+            <div class="row-between" style="font-size:12px;padding:4px 0;border-bottom:1px solid #f1f5f9;">
+              <span>${l.label} <span class="muted">(${l.time})</span></span>
+              <strong style="color:${l.pts.startsWith("-") ? "#be123c" : "#166534"};">${l.pts}</strong>
+            </div>
+          `).join("") : `<div class="muted">No points history yet.</div>`}
+        </div>
+      `;
+    }
+
+    function renderPlan() {
+      const isExp = state.persona === "express";
+      const plan = CORE.getPlan(state.planId);
+      const lvl = CORE.getLevelInfo(state);
+      return `
+        <div class="card stack-sm">
+          <div class="row-between">
+            <div>
+              <div class="muted">Program Status</div>
+              <div style="font-size:16px;font-weight:900;color:#0d2b56;">${isExp ? "Express Loyalty Rewards (2x)" : "WashUp Rewards (1x)"}</div>
+            </div>
+            <span class="badge ${isExp ? "badge-emerald" : "badge-sky"}">${state.membershipStatus}</span>
+          </div>
+          <div class="card" style="background:#f8fafc;padding:10px;">
+            <div class="row-between" style="font-size:12px;"><span>Vehicle Plate:</span><strong>${state.plate}</strong></div>
+            <div class="row-between" style="font-size:12px;"><span>Level:</span><strong>Level ${lvl.current.level} — ${lvl.current.name}</strong></div>
+            ${isExp ? `
+              <div class="row-between" style="font-size:12px;"><span>Unlimited Plan:</span><strong>${plan.name} ($${plan.monthlyPrice}/mo)</strong></div>
+              <div class="row-between" style="font-size:12px;"><span>Tenure &amp; 30d Washes:</span><strong>${state.monthsWithUs} mo &bull; ${state.washesLast30Days} washes</strong></div>
+            ` : ""}
+          </div>
+          <a href="${CFG.business.portalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full">
+            ${isExp ? "Manage Billing in WashUp Portal ↗" : tx("joinBtn")}
+          </a>
+          ${isExp && state.membershipStatus !== "Cancelled" ? `
+            <button type="button" onclick="openCancelFlow()" class="btn btn-soft-red btn-full">
+              Cancel Membership (3-Step Smart Save)
+            </button>
+          ` : ""}
+        </div>
+
+        <div class="card stack-xs">
+          <h2 class="section-title">All Unlimited Plans (Micrologic Portal)</h2>
+          ${CFG.washPlans.map((w) => `
+            <div class="row-between" style="font-size:12px;padding:4px 0;border-bottom:1px solid #f1f5f9;">
+              <span><strong>${w.name}</strong> ($${w.singlePrice} single)</span>
+              <strong>$${w.monthlyPrice}/mo <span class="muted">(1st mo $${w.promoPrice})</span></strong>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function render() {
+      state = CORE.loadState();
+      document.getElementById("pNew").className = state.persona === "new" ? "active" : "";
+      document.getElementById("pRewards").className = state.persona === "rewards" ? "active" : "";
+      document.getElementById("pExpress").className = state.persona === "express" ? "active" : "";
+      document.getElementById("bdayBtn").textContent = "🎂 Bday Month: " + (state.birthdayMonthActive ? "ON (2x)" : "OFF");
+      document.getElementById("wkndBtn").textContent = "🍿 Weekend: " + (state.forceWeekend ? "ON" : "AUTO");
+
+      const lvl = CORE.getLevelInfo(state);
+      document.getElementById("topSub").textContent = state.persona === "express" ? "Express Loyalty • 2x" : state.persona === "rewards" ? "WashUp Rewards • 1x" : "New Visitor • Free Wash";
+      document.getElementById("topPts").textContent = state.points + " pts";
+      document.getElementById("topLevel").textContent = "Lvl " + lvl.current.level + " " + lvl.current.name;
+
+      document.getElementById("lblHome").textContent = tx("home");
+      document.getElementById("lblServices").textContent = tx("services");
+      document.getElementById("lblRewards").textContent = tx("rewards");
+      document.getElementById("lblPlan").textContent = tx("plan");
+
+      ["home", "services", "rewards", "plan"].forEach((tb) => {
+        document.getElementById("nav-" + tb).classList.toggle("active", activeTab === tb);
+      });
+
+      const main = document.getElementById("appMain");
+      if (activeTab === "home") main.innerHTML = renderHome();
+      else if (activeTab === "services") main.innerHTML = renderServices();
+      else if (activeTab === "rewards") main.innerHTML = renderRewards();
+      else main.innerHTML = renderPlan();
+    }
+
+    CORE.subscribe(() => render());
+    render();
+  </script>
+</body>
+</html>
