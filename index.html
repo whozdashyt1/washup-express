@@ -6,8 +6,89 @@
   <title>WashUp Express — Customer App + Staff Console</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
+    :root {
+      color-scheme: dark;
+      --background: #07111f;
+      --foreground: #e7eef8;
+      --card: #0e1b2b;
+      --card-border: #293b52;
+      --border: #34485f;
+      --muted-foreground: #a0b1c5;
+    }
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+    }
+    body .bg-white { background-color: #111f31 !important; }
+    body .bg-slate-50 { background-color: #142439 !important; }
+    body .bg-slate-100 { background-color: #1b2b40 !important; }
+    body .bg-slate-200 { background-color: #304257 !important; }
+    body .bg-slate-950 { background-color: #020711 !important; }
+    body .bg-sky-50 { background-color: #10283f !important; }
+    body .bg-sky-100 { background-color: #15334f !important; }
+    body .bg-sky-300 { background-color: #5baac5 !important; }
+    body .bg-amber-50 { background-color: #2c2415 !important; }
+    body .bg-amber-100 { background-color: #3a2f1a !important; }
+    body .bg-rose-50 { background-color: #311c29 !important; }
+    body .bg-emerald-50 { background-color: #102d26 !important; }
+    body .bg-emerald-100 { background-color: #173a30 !important; }
+    body .text-slate-50 { color: #eff6ff !important; }
+    body .text-slate-400 { color: #8297b0 !important; }
+    body .text-slate-500 { color: #9aacc1 !important; }
+    body .text-slate-600 { color: #b0bfd0 !important; }
+    body .text-slate-700 { color: #c5d1df !important; }
+    body .text-slate-800 { color: #d7e1ed !important; }
+    body .text-slate-900 { color: #e7eef8 !important; }
+    body .text-slate-950 { color: #07111f !important; }
+    body .text-sky-50,
+    body .text-sky-800,
+    body .text-sky-900,
+    body .text-sky-950 { color: #c8eaff !important; }
+    body .text-amber-800,
+    body .text-amber-900,
+    body .text-amber-950 { color: #f5d894 !important; }
+    body .text-emerald-600 { color: #69d29b !important; }
+    body .text-emerald-700,
+    body .text-emerald-800,
+    body .text-emerald-900,
+    body .text-emerald-950 { color: #a7efc5 !important; }
+    body .text-rose-900 { color: #ffc6d7 !important; }
+    body [class~="text-[#0D2B56]"] { color: #c8daf0 !important; }
+    body [class~="text-[#0B4F9C]"] { color: #60a5fa !important; }
+    body .border-slate-100,
+    body .border-slate-200 { border-color: #304257 !important; }
+    body .border-slate-300 { border-color: #465a73 !important; }
+    body .border-slate-800 { border-color: #3d5067 !important; }
+    body .border-sky-50,
+    body .border-sky-200 { border-color: #315774 !important; }
+    body .border-amber-50,
+    body .border-amber-200,
+    body .border-amber-300 { border-color: #735d2c !important; }
+    body .border-emerald-50,
+    body .border-emerald-200,
+    body .border-emerald-300 { border-color: #28654c !important; }
+    body .border-rose-50,
+    body .border-rose-200,
+    body .border-rose-300 { border-color: #6d3449 !important; }
+    input,
+    textarea,
+    select {
+      color-scheme: dark;
+      accent-color: #6BC048;
+    }
+    input::placeholder,
+    textarea::placeholder { color: #8297b0; opacity: 1; }
+    input[type="file"]::file-selector-button {
+      background: #1b2b40;
+      color: #e7eef8;
+      border: 1px solid #465a73;
+      border-radius: 0.5rem;
+      padding: 0.35rem 0.6rem;
+      margin-right: 0.5rem;
+    }
+    :focus-visible { outline: 2px solid #6BC048; outline-offset: 2px; }
     .phone-scroll::-webkit-scrollbar { width: 5px; }
-    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
     .pulse-ring { animation: pulseRing 1.8s infinite; }
     .wheel { transition: transform 4s cubic-bezier(.12,.78,.14,1); }
     .wheel-label { position: absolute; width: 46%; text-align: center; font-size: 10px; line-height: 1.1; font-weight: 900; }
