@@ -182,12 +182,15 @@
           <div id="phoneBody" class="bg-slate-50 text-slate-900 h-[620px] overflow-y-auto phone-scroll p-3.5 space-y-3"></div>
 
           <!-- Bottom Tab Bar -->
-          <nav class="bg-white border-t border-slate-200 rounded-b-[24px] grid grid-cols-4 text-center py-2 px-1 text-slate-600">
+          <nav class="bg-white border-t border-slate-200 rounded-b-[24px] grid grid-cols-5 text-center py-2 px-1 text-slate-600">
             <button type="button" onclick="setTab('home')" id="tab-home" class="flex flex-col items-center gap-0.5 py-1 rounded-xl text-xs font-bold">
               <span>🏠</span><span data-i18n="navHome">Home</span>
             </button>
             <button type="button" onclick="setTab('services')" id="tab-services" class="flex flex-col items-center gap-0.5 py-1 rounded-xl text-xs font-bold">
               <span>🧽</span><span data-i18n="navServices">Bay/Order</span>
+            </button>
+            <button type="button" onclick="setTab('community')" id="tab-community" class="flex flex-col items-center gap-0.5 py-1 rounded-xl text-xs font-bold">
+              <span>👥</span><span data-i18n="navCommunity">Community</span>
             </button>
             <button type="button" onclick="setTab('rewards')" id="tab-rewards" class="flex flex-col items-center gap-0.5 py-1 rounded-xl text-xs font-bold">
               <span>🎁</span><span data-i18n="navRewards">Rewards</span>
@@ -564,6 +567,29 @@
         feedbackEarned: "Private feedback points earned",
         googleReview: "Leave an optional Google review",
         googleReviewNote: "Public reviews are optional and do not earn points. Points are only for private feedback.",
+        navCommunity: "Community",
+        communityTitle: "WashUp Community",
+        communityIntro: "Share wash tips and photos with the WashUp community.",
+        communityDemoNote: "Demo only: posts are saved in this browser, so other members cannot see them. Photos are previewed locally and are not uploaded. A real community needs member accounts, secure image storage, and moderation.",
+        communityPostTitle: "Share a tip or photo",
+        communityPostPlaceholder: "Share a helpful WashUp tip...",
+        communityPhotoLabel: "Add a photo (optional)",
+        communityPhotoNote: "Images are only previewed in this browser session and are not uploaded or saved.",
+        communityShareConsent: "I have permission to share this tip/photo and understand it will appear in the local demo feed.",
+        communityConsentRequired: "Confirm that you have permission to share this post.",
+        communitySubmit: "Share with the community",
+        communityFeedTitle: "Community tips",
+        communitySampleAuthor: "Example member",
+        communityDemoPost: "Sample post",
+        communityJustNow: "Just now",
+        communitySampleTip1: "Wash tip: Remove floor mats before vacuuming to reach underneath.",
+        communitySampleTip2: "A clean microfiber towel can help prevent window streaks.",
+        communityPhotoMissing: "Photo preview is unavailable after reload in this local demo.",
+        communityPrivateReviewTitle: "Private feedback and public review",
+        communityByYou: "You",
+        communityNoPosts: "No community tips yet. Be the first to share one.",
+        communityPhotoPreview: "Shared community photo",
+        communityPostRequired: "Add a tip or photo before sharing.",
         feedbackRequired: "Please enter your private feedback before submitting.",
         photoOnlyImage: "Please choose an image file.",
         tipSaved: "Tip recorded (demo only):",
@@ -870,6 +896,29 @@
         feedbackEarned: "Puntos ganados por comentarios privados",
         googleReview: "Dejar una reseña opcional en Google",
         googleReviewNote: "Las reseñas públicas son opcionales y no ganan puntos. Los puntos son solo por comentarios privados.",
+        navCommunity: "Comunidad",
+        communityTitle: "Comunidad WashUp",
+        communityIntro: "Comparta consejos de lavado y fotos con la comunidad WashUp.",
+        communityDemoNote: "Solo demostración: las publicaciones se guardan en este navegador; otros miembros no pueden verlas. Las fotos solo se previsualizan aquí y no se cargan. Una comunidad real necesita cuentas, almacenamiento seguro de imágenes y moderación.",
+        communityPostTitle: "Comparta un consejo o una foto",
+        communityPostPlaceholder: "Comparta un consejo útil de WashUp...",
+        communityPhotoLabel: "Agregar foto (opcional)",
+        communityPhotoNote: "Las imágenes solo se previsualizan en esta sesión; no se cargan ni se guardan.",
+        communityShareConsent: "Tengo permiso para compartir este consejo/foto y entiendo que aparecerá en el feed local de demostración.",
+        communityConsentRequired: "Confirme que tiene permiso para compartir esta publicación.",
+        communitySubmit: "Compartir con la comunidad",
+        communityFeedTitle: "Consejos de la comunidad",
+        communitySampleAuthor: "Miembro de ejemplo",
+        communityDemoPost: "Publicación de ejemplo",
+        communityJustNow: "Ahora",
+        communitySampleTip1: "Consejo: Retire los tapetes antes de aspirar para limpiar debajo.",
+        communitySampleTip2: "Una toalla de microfibra limpia ayuda a evitar marcas en las ventanas.",
+        communityPhotoMissing: "La vista previa de la foto no está disponible después de recargar en esta demostración local.",
+        communityPrivateReviewTitle: "Comentarios privados y reseña pública",
+        communityByYou: "Usted",
+        communityNoPosts: "Aún no hay consejos. Sea la primera persona en compartir uno.",
+        communityPhotoPreview: "Foto compartida con la comunidad",
+        communityPostRequired: "Agregue un consejo o una foto antes de compartir.",
         feedbackRequired: "Escriba sus comentarios privados antes de enviarlos.",
         photoOnlyImage: "Seleccione un archivo de imagen.",
         tipSaved: "Propina registrada (demostración):",
@@ -932,6 +981,10 @@
       tipConfirmation: null,
       bottleLoans: [],
       feedback: [],
+      communityPosts: [
+        { id: "sample-1", authorKey: "communitySampleAuthor", textKey: "communitySampleTip1", isSample: true },
+        { id: "sample-2", authorKey: "communitySampleAuthor", textKey: "communitySampleTip2", isSample: true }
+      ],
       wheelSpinning: false,
       wheelRotation: 0,
       pendingWheelPrize: null,
@@ -970,6 +1023,10 @@
       }
     };
 
+    let communityDraftFile = null;
+    let communityDraftPreviewUrl = "";
+    const communityPhotoPreviews = Object.create(null);
+
     const STORAGE_KEY = "washup-express-demo-v1";
     const WHEEL_COST = 150;
     const WHEEL_PRIZES = [
@@ -991,6 +1048,7 @@
         ];
         if (!Array.isArray(state.notifications)) state.notifications = [];
         if (!Array.isArray(state.giveawayEntries)) state.giveawayEntries = [];
+        if (!Array.isArray(state.communityPosts)) state.communityPosts = [];
         if (!Number.isFinite(state.monthlyDryUsed)) state.monthlyDryUsed = 0;
         if (!["quick", "shine", "deluxe", "ultimate"].includes(state.membershipTier)) state.membershipTier = "ultimate";
         if (!["all", "supplies", "details", "alerts"].includes(state.serviceSection)) state.serviceSection = "all";
@@ -1793,6 +1851,51 @@
       render();
     }
 
+    function handleCommunityPhoto(event) {
+      const file = event.target.files && event.target.files[0];
+      if (communityDraftPreviewUrl) URL.revokeObjectURL(communityDraftPreviewUrl);
+      communityDraftFile = null;
+      communityDraftPreviewUrl = "";
+      if (file) {
+        if (!file.type.startsWith("image/")) {
+          event.target.value = "";
+          alert(t("photoOnlyImage"));
+          return;
+        }
+        communityDraftFile = file;
+        communityDraftPreviewUrl = URL.createObjectURL(file);
+      }
+      render();
+    }
+
+    function shareCommunityPost() {
+      const textInput = document.getElementById("communityPostText");
+      const consentInput = document.getElementById("communityShareConsent");
+      const text = textInput ? textInput.value.trim() : "";
+      if (!text && !communityDraftFile) {
+        alert(t("communityPostRequired"));
+        return;
+      }
+      if (!consentInput || !consentInput.checked) {
+        alert(t("communityConsentRequired"));
+        return;
+      }
+      const id = "CP-" + Date.now();
+      const post = {
+        id,
+        authorKey: "communityByYou",
+        text,
+        photoName: communityDraftFile ? communityDraftFile.name : "",
+        time: "Just now"
+      };
+      state.communityPosts.unshift(post);
+      if (communityDraftPreviewUrl) communityPhotoPreviews[id] = communityDraftPreviewUrl;
+      communityDraftFile = null;
+      communityDraftPreviewUrl = "";
+      logEvent("Customer shared a tip/photo in the local community demo feed.");
+      render();
+    }
+
     function advanceTicket(id) {
       const tk = state.tickets.find(x => x.id === id);
       if (!tk) return;
@@ -2144,6 +2247,11 @@
 
         <!-- Quick Actions -->
         <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="setTab('community')" class="col-span-2 p-3 rounded-xl bg-gradient-to-r from-[#0D2B56] to-[#0B4F9C] text-left text-white space-y-1 shadow-sm">
+            <div class="text-lg">👥</div>
+            <div class="text-sm font-extrabold">${t("communityTitle")}</div>
+            <div class="text-xs text-sky-100">${t("communityIntro")}</div>
+          </button>
           <button type="button" onclick="setServiceSection('supplies')" class="p-3 rounded-xl bg-white border border-slate-200 text-left space-y-1 shadow-sm hover:border-[#0B4F9C]">
             <div class="text-lg">🧴</div>
             <div class="text-xs font-extrabold text-slate-900">${t("quickOrderSupplies")}</div>
@@ -2195,6 +2303,71 @@
             </a>
           </div>
         ` : ""}
+      `;
+    }
+
+    function renderCommunity() {
+      const posts = Array.isArray(state.communityPosts) ? state.communityPosts : [];
+      return `
+        <div class="rounded-2xl bg-gradient-to-br from-[#0D2B56] via-[#0B4F9C] to-emerald-800 text-white p-4 space-y-2 shadow">
+          <h2 class="text-lg font-extrabold">${t("communityTitle")}</h2>
+          <p class="text-xs text-sky-100">${t("communityIntro")}</p>
+          <p class="rounded-xl bg-black/20 p-2.5 text-xs leading-relaxed">${t("communityDemoNote")}</p>
+        </div>
+
+        <section class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-3 shadow-sm">
+          <h3 class="text-sm font-extrabold text-[#0D2B56]">${t("communityPostTitle")}</h3>
+          <textarea id="communityPostText" rows="3" placeholder="${t("communityPostPlaceholder")}" class="w-full resize-y rounded-xl border border-slate-300 p-2.5 text-sm"></textarea>
+          <label class="block text-xs font-semibold text-slate-700">${t("communityPhotoLabel")}
+            <input id="communityPhotoInput" type="file" accept="image/*" onchange="handleCommunityPhoto(event)" class="mt-1 block w-full text-xs" />
+          </label>
+          <p class="text-xs text-slate-500">${t("communityPhotoNote")}</p>
+          ${communityDraftPreviewUrl ? `<img src="${escapeHtml(communityDraftPreviewUrl)}" alt="${t("communityPhotoPreview")}" class="max-h-56 w-full rounded-xl object-contain bg-slate-100" />` : ""}
+          <label class="flex items-start gap-2 text-xs text-slate-600">
+            <input id="communityShareConsent" type="checkbox" class="mt-0.5 shrink-0" />
+            <span>${t("communityShareConsent")}</span>
+          </label>
+          <button type="button" onclick="shareCommunityPost()" class="w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 text-sm font-extrabold">${t("communitySubmit")}</button>
+        </section>
+
+        <section class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
+          <h3 class="text-sm font-extrabold text-[#0D2B56]">${t("communityFeedTitle")}</h3>
+          ${posts.length ? posts.map(post => {
+            const postText = post.textKey ? t(post.textKey) : post.text || "";
+            const photoPreview = communityPhotoPreviews[post.id];
+            const photo = post.photoName
+              ? photoPreview
+                ? `<img src="${escapeHtml(photoPreview)}" alt="${t("communityPhotoPreview")}" class="max-h-56 w-full rounded-xl object-contain bg-slate-100" />`
+                : `<p class="text-xs text-slate-500">${escapeHtml(post.photoName)} · ${t("communityPhotoMissing")}</p>`
+              : "";
+            return `<article class="rounded-xl border border-slate-200 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <strong class="text-slate-800">${t(post.authorKey || "communityByYou")}</strong>
+                <span class="text-slate-500">${post.isSample ? t("communityDemoPost") : t("communityJustNow")}</span>
+              </div>
+              ${postText ? `<p class="whitespace-pre-wrap break-words text-sm text-slate-700">${escapeHtml(postText)}</p>` : ""}
+              ${photo}
+            </article>`;
+          }).join("") : `<p class="text-xs text-slate-500">${t("communityNoPosts")}</p>`}
+        </section>
+
+        <section class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
+          <h3 class="text-sm font-extrabold text-[#0D2B56]">${t("communityPrivateReviewTitle")}</h3>
+          <div class="border-b border-slate-200 pb-3 space-y-2">
+            <div class="text-xs font-bold text-slate-800">${t("feedbackTitle")}</div>
+            <p class="text-xs text-slate-600">${t("feedbackNote")}</p>
+            <textarea id="privateFeedbackText" rows="3" placeholder="${t("feedbackPlaceholder")}" class="w-full resize-y rounded-xl border border-slate-300 p-2.5 text-sm"></textarea>
+            <label class="block text-xs font-semibold text-slate-700">${t("attachPhoto")}
+              <input id="privateFeedbackPhoto" type="file" accept="image/*" class="mt-1 block w-full text-xs" />
+            </label>
+            <p class="text-xs text-slate-500">${t("localPhotoNote")}</p>
+            <button type="button" onclick="submitFeedback()" class="w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 text-sm font-extrabold">${t("submitFeedback")}</button>
+          </div>
+          <div class="pt-1">
+            <a href="https://www.google.com/maps/search/?api=1&amp;query=WashUp+Express+8405+N+Houston+Rosslyn+Rd+Houston+TX" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-[#0B4F9C] underline">${t("googleReview")} ↗</a>
+            <p class="text-xs text-slate-500 mt-1">${t("googleReviewNote")}</p>
+          </div>
+        </section>
       `;
     }
 
@@ -2512,21 +2685,6 @@
         ` : ""}
 
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
-          <div class="text-xs font-extrabold text-[#0D2B56]">${t("feedbackTitle")}</div>
-          <p class="text-xs text-slate-600">${t("feedbackNote")}</p>
-          <textarea id="privateFeedbackText" rows="3" placeholder="${t("feedbackPlaceholder")}" class="w-full resize-y rounded-xl border border-slate-300 p-2.5 text-sm"></textarea>
-          <label class="block text-xs font-semibold text-slate-700">${t("attachPhoto")}
-            <input id="privateFeedbackPhoto" type="file" accept="image/*" class="mt-1 block w-full text-xs" />
-          </label>
-          <p class="text-xs text-slate-500">${t("localPhotoNote")}</p>
-          <button type="button" onclick="submitFeedback()" class="w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 text-sm font-extrabold">${t("submitFeedback")}</button>
-          <div class="border-t border-slate-200 pt-2">
-            <a href="https://www.google.com/maps/search/?api=1&query=WashUp+Express+8405+N+Houston+Rosslyn+Rd+Houston+TX" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-[#0B4F9C] underline">${t("googleReview")} ↗</a>
-            <p class="text-xs text-slate-500 mt-1">${t("googleReviewNote")}</p>
-          </div>
-        </div>
-
-        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-2 shadow-sm">
           <div class="text-xs font-extrabold text-[#0D2B56]">${t("pointsLedger")}</div>
           ${state.ledger.length ? state.ledger.slice(0, 6).map(item => `
             <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0">
@@ -2767,7 +2925,7 @@
         : (state.enrolled ? t("perDollar") : t("notEnrolled"));
 
       // Tab bar highlight
-      ["home", "services", "rewards", "account"].forEach(tb => {
+      ["home", "services", "community", "rewards", "account"].forEach(tb => {
         const btn = document.getElementById("tab-" + tb);
         btn.className = state.tab === tb
           ? "flex flex-col items-center gap-0.5 py-1 rounded-xl text-xs font-extrabold text-[#0B4F9C] bg-sky-50"
@@ -2782,6 +2940,7 @@
       const body = document.getElementById("phoneBody");
       if (state.tab === "home") body.innerHTML = renderHome();
       else if (state.tab === "services") body.innerHTML = renderServices();
+      else if (state.tab === "community") body.innerHTML = renderCommunity();
       else if (state.tab === "rewards") body.innerHTML = renderRewards();
       else body.innerHTML = renderAccount();
 
