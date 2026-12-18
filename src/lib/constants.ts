@@ -47,6 +47,20 @@ export const DETAILS = [
 ] as const;
 
 export const SUPPLIES = ["apc", "window", "fragrance"] as const;
+
+export const BAY_ITEMS = [
+  { key: "towels", label: "Microfiber towels" },
+  { key: "brush", label: "Brushes" },
+  { key: "glass", label: "Glass cleaner" },
+  { key: "tire", label: "Tire shine" },
+  { key: "freshener", label: "Air freshener" },
+  { key: "apc", label: "All-purpose cleaner" },
+  { key: "window", label: "Window cleaner" },
+] as const;
+
+export function bayItemLabel(key: string): string {
+  return BAY_ITEMS.find((item) => item.key === key)?.label ?? key;
+}
 export const SCENTS = ["Cherry Scent", "New Car Scent"] as const;
 export const ALERTS = ["towels", "vacuum", "trash"] as const;
 

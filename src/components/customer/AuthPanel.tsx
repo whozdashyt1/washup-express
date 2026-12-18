@@ -5,7 +5,7 @@ import { PLANS, planPriceLabel, type Lang } from "@/lib/constants";
 import { planName } from "@/lib/copy";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import type { CustomerDTO } from "@/lib/types";
+import type { BayDTO, CustomerDTO, NoticeDTO } from "@/lib/types";
 
 export function AuthPanel({
   lang,
@@ -13,7 +13,7 @@ export function AuthPanel({
 }: {
   lang: Lang;
   busy?: boolean;
-  onSignedIn: (customer: CustomerDTO) => void;
+  onSignedIn: (session: { customer: CustomerDTO; bay: BayDTO | null; notices: NoticeDTO[] }) => void;
 }) {
   const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [name, setName] = useState("");
@@ -33,8 +33,8 @@ export function AuthPanel({
     try {
       const path = mode === "signup" ? "/api/auth/signup" : "/api/auth/signin";
       const body = mode === "signup" ? { name, phone, email, plate, planId, password } : { contact, password };
-      const data = await api<{ customer: CustomerDTO }>(path, { method: "POST", body: JSON.stringify(body) });
-      onSignedIn(data.customer);
+      const data = await api<{ customer: CustomerDTO; bay?: BayDTO | null; notices?: NoticeDTO[] }>(path, { method: "POST", body: JSON.stringify(body) });
+      onSignedIn({ customer: data.customer, bay: data.bay ?? null, notices: data.notices ?? [] });
     } catch (reason) {
       const code = reason instanceof Error ? reason.message : "";
       if (code === "ALREADY_ENROLLED") setError(es ? "Ese teléfono o correo ya tiene una cuenta. Entra en su lugar." : "That phone or email already has an account. Sign in instead.");

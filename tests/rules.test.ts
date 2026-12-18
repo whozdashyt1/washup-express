@@ -9,6 +9,7 @@ import {
 } from "@/lib/constants";
 import { formatLedger, formatTicketTitle } from "@/lib/copy";
 import { buildSaveOfferSpecs, offerPausesMembership, presentOffer } from "@/lib/retention";
+import { pickAttendant } from "@/server/bays";
 
 const open = { "50": false, "30": false, "15": false };
 const used = { "50": true, "30": true, "15": true };
@@ -89,6 +90,14 @@ describe("prototype copy", () => {
     expect(formatLedger("en", "ledger.referral", { mult: "2x" })).toBe("Friend Referral Completed (2x)");
     expect(formatLedger("en", "ledger.redeem", { reward: "fragrance" })).toBe("Redeemed: Free Air Fragrance Use");
     expect(formatLedger("en", "ledger.renewalBilling", {})).toBe("Monthly Billing Renewal (2x Express)");
+  });
+
+  it("gives the next bay to the clocked-in attendant with the fewest active bays", () => {
+    const carlos = { id: "carlos", clockedInAt: "2026-01-01T10:00:00.000Z", activeBays: 2, lastAssigned: "2026-01-01T12:00:00.000Z" };
+    const maya = { id: "maya", clockedInAt: "2026-01-01T10:05:00.000Z", activeBays: 1, lastAssigned: "2026-01-01T11:00:00.000Z" };
+    const luis = { id: "luis", clockedInAt: "2026-01-01T09:00:00.000Z", activeBays: 1, lastAssigned: "2026-01-01T10:00:00.000Z" };
+    expect(pickAttendant([carlos, maya, luis])).toBe("luis");
+    expect(pickAttendant([])).toBeNull();
   });
 
   it("translates a supply ticket without losing the scent", () => {

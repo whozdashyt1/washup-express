@@ -90,6 +90,42 @@ export type StaffDTO = {
   role: string;
 };
 
+export type BayItemDTO = {
+  id: string;
+  key: string;
+  label: string;
+  status: string;
+  note: string;
+};
+
+export type BayDTO = {
+  id: string;
+  bay: number;
+  status: string;
+  attendant: { id: string; name: string } | null;
+  items: BayItemDTO[];
+  tipCents: number;
+};
+
+export type NoticeDTO = {
+  id: string;
+  items: { key: string; label: string; note: string }[];
+  createdAt: string;
+};
+
+export type RosterDTO = {
+  id: string;
+  name: string;
+  role: string;
+  active: boolean;
+  clockedIn: boolean;
+  hasCode: boolean;
+  activeBays: number;
+  tipCents: number;
+};
+
+export type FloorSessionDTO = BayDTO & { customerName: string; plate: string };
+
 export type WashEventDTO = {
   id: string;
   type: string;

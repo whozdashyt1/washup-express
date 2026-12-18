@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { updateTicket } from "@/server/tickets";
 import { readJson } from "@/server/http";
-import { withStaff } from "@/server/staffAuth";
+import { withFloor } from "@/server/staffAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ const schema = z.object({
 type Ctx = { params: Promise<{ publicId: string }> };
 
 export function PATCH(request: Request, ctx: Ctx) {
-  return withStaff(request, async () => {
+  return withFloor(request, async () => {
     const { publicId } = await ctx.params;
     const body = schema.parse(await readJson(request));
     return { ticket: await updateTicket(publicId, body) };

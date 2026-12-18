@@ -6,13 +6,14 @@ import { api, RequestError } from "@/lib/api";
 import { formatLocation } from "@/lib/copy";
 import { errorText, headerCap, headerTier, t } from "@/lib/i18n";
 import type { OfferSpec } from "@/lib/retention";
-import type { CustomerDTO } from "@/lib/types";
+import type { BayDTO, CustomerDTO, NoticeDTO } from "@/lib/types";
 import { SiteHeader } from "../SiteHeader";
 import { AuthPanel } from "./AuthPanel";
 import { WashMark } from "../Logo";
 import { usePrefs } from "../usePrefs";
 import { AccountPanel } from "./AccountPanel";
 import { CheckoutModal, CancelModal } from "./FlowModals";
+import { BayCard } from "./BayCard";
 import { HomePanel } from "./HomePanel";
 import { RewardsPanel } from "./RewardsPanel";
 import { ServicesPanel } from "./ServicesPanel";
@@ -40,6 +41,8 @@ export function CustomerApp() {
   const [checkout, setCheckout] = useState<DetailId | null>(null);
   const [cancel, setCancel] = useState<CancelState | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [baySession, setBaySession] = useState<BayDTO | null>(null);
+  const [notices, setNotices] = useState<NoticeDTO[]>([]);
   const epoch = useRef(0);
   const syncedSlug = useRef<string | null>(null);
 
@@ -48,10 +51,13 @@ export function CustomerApp() {
     let stop = false;
     const load = () => {
       const ticket = epoch.current;
-      api<{ customer: CustomerDTO | null }>("/api/me")
+      api<{ customer: CustomerDTO | null; bay?: BayDTO | null; notices?: NoticeDTO[] }>("/api/me")
         .then((data) => {
           if (!stop && ticket === epoch.current) {
             setCustomer(data.customer);
+            setBaySession(data.bay ?? null);
+            setNotices(data.notices ?? []);
+            if (data.bay?.bay) setBay(data.bay.bay);
             setLoaded(true);
             setError("");
           }
@@ -75,7 +81,7 @@ export function CustomerApp() {
     if (!customer || syncedSlug.current === customer.slug) return;
     syncedSlug.current = customer.slug;
     setParked(customer.isParked);
-    setBay(customer.selectedBay);
+    setBay(baySession?.bay ?? customer.selectedBay);
     setMake(customer.vehicleMake);
     setColor(customer.vehicleColor);
     setScent((customer.fragranceScent === "New Car Scent" ? "New Car Scent" : "Cherry Scent") as Scent);
@@ -255,9 +261,56 @@ export function CustomerApp() {
             {!loaded ? (
               <p className="py-16 text-center text-sm font-semibold text-slate-500">{t(lang, "loading")}</p>
             ) : !customer ? (
-              <AuthPanel lang={lang} busy={busy} onSignedIn={(next) => { setCustomer(next); setError(""); }} />
+              <AuthPanel
+                lang={lang}
+                busy={busy}
+                onSignedIn={(session) => {
+                  setCustomer(session.customer);
+                  setBaySession(session.bay);
+                  setNotices(session.notices);
+                  setBay(session.bay?.bay ?? session.customer.selectedBay);
+                  setError("");
+                }}
+              />
             ) : (
               <>
+                <BayCard
+                  lang={lang}
+                  bayNumber={bay}
+                  bay={baySession}
+                  notices={notices}
+                  busy={busy}
+                  onCheckIn={() => {
+                    setBusy(true);
+                    void api<{ bay: BayDTO | null; notices: NoticeDTO[] }>("/api/me/bay", { method: "POST", body: JSON.stringify({ action: "check-in", bay }) })
+                      .then((data) => {
+                        setBaySession(data.bay);
+                        setNotices(data.notices);
+                      })
+                      .catch((reason: unknown) => setError(errorText(lang, reason instanceof RequestError ? reason.code : "REQUEST_FAILED")))
+                      .finally(() => setBusy(false));
+                  }}
+                  onLeave={() => {
+                    setBusy(true);
+                    void api<{ bay: BayDTO | null; notices: NoticeDTO[] }>("/api/me/bay", { method: "POST", body: JSON.stringify({ action: "leave" }) })
+                      .then((data) => {
+                        setBaySession(data.bay);
+                        setNotices(data.notices);
+                      })
+                      .catch((reason: unknown) => setError(errorText(lang, reason instanceof RequestError ? reason.code : "REQUEST_FAILED")))
+                      .finally(() => setBusy(false));
+                  }}
+                  onTip={(cents) => {
+                    setBusy(true);
+                    void api<{ bay: BayDTO | null }>("/api/me/bay/tip", { method: "POST", body: JSON.stringify({ amountCents: cents }) })
+                      .then((data) => setBaySession(data.bay))
+                      .catch((reason: unknown) => setError(errorText(lang, reason instanceof RequestError ? reason.code : "REQUEST_FAILED")))
+                      .finally(() => setBusy(false));
+                  }}
+                  onDismiss={(id) => {
+                    void api<{ notices: NoticeDTO[] }>("/api/me/notices", { method: "POST", body: JSON.stringify({ id }) }).then((data) => setNotices(data.notices));
+                  }}
+                />
                 {tab === "home" ? <HomePanel customer={customer} lang={lang} busy={busy} onEnroll={enroll} onTab={setTab} /> : null}
                 {tab === "services" ? (
                   <ServicesPanel

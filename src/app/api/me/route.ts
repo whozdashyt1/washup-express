@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SCENTS } from "@/lib/constants";
+import { customerBay, customerNotices } from "@/server/bays";
 import { updateProfile } from "@/server/customers";
 import { ApiError } from "@/server/errors";
 import { handle, ok, readJson } from "@/server/http";
@@ -17,7 +18,13 @@ const patchSchema = z.object({
 
 export async function GET(request: Request) {
   const customer = await currentCustomer(request);
-  return ok({ customer });
+  const row = await sessionRow(request);
+  if (!row) return ok({ customer: null, bay: null, notices: [] });
+  return ok({
+    customer,
+    bay: await customerBay(String(row.id)),
+    notices: await customerNotices(String(row.id)),
+  });
 }
 
 export function PATCH(request: Request) {

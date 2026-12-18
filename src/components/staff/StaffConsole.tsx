@@ -7,6 +7,7 @@ import { formatLocation, formatTicketTitle, staffStatus, timeAgo } from "@/lib/c
 import { errorText, t } from "@/lib/i18n";
 import type { StaffDTO, TicketDTO, WashEventDTO } from "@/lib/types";
 import { SiteHeader } from "../SiteHeader";
+import { StaffFloor } from "./StaffFloor";
 import { usePrefs } from "../usePrefs";
 
 const STATUSES = ["ALL", "NEW", "IN_PROGRESS", "DONE"] as const;
@@ -36,23 +37,31 @@ export function StaffConsole() {
   const [unlocked, setUnlocked] = useState(false);
   const [checked, setChecked] = useState(false);
   const [boothCode, setBoothCode] = useState("");
+  const [pin, setPin] = useState("");
+  const [shift, setShift] = useState<{ id: string; name: string } | null>(null);
+  const onDuty = unlocked || Boolean(shift);
 
   useEffect(() => {
-    api("/api/staff/session")
-      .then(() => setUnlocked(true))
-      .catch(() => setUnlocked(false))
+    Promise.all([
+      api("/api/staff/session").then(() => true).catch(() => false),
+      api<{ shift: { id: string; name: string } | null }>("/api/staff/shift").then((data) => data.shift).catch(() => null),
+    ])
+      .then(([manager, next]) => {
+        setUnlocked(manager);
+        setShift(next);
+      })
       .finally(() => setChecked(true));
   }, []);
 
   useEffect(() => {
-    if (!unlocked) return;
+    if (!onDuty) return;
     api<{ staff: StaffDTO[] }>("/api/staff")
       .then((data) => setStaff(data.staff))
       .catch(() => undefined);
-  }, [unlocked]);
+  }, [onDuty]);
 
   useEffect(() => {
-    if (!ready || !unlocked) return;
+    if (!ready || !onDuty) return;
     let stop = false;
     const load = async () => {
       try {
@@ -78,7 +87,7 @@ export function StaffConsole() {
       stop = true;
       clearInterval(timer);
     };
-  }, [ready, status, kind, lang, unlocked]);
+  }, [ready, status, kind, lang, onDuty]);
 
   const carlosId = staff.find((member) => member.name === "Carlos")?.id ?? staff[0]?.id ?? "";
   const rule = t(lang, "ruleExpress");
@@ -161,25 +170,57 @@ export function StaffConsole() {
   return (
     <div className="min-h-dvh" data-testid="staff-console">
       <SiteHeader lang={lang} onLang={setLang} />
-      {!checked || !unlocked ? (
-        <main className="mx-auto max-w-md px-3 py-8">
+      {!checked || !onDuty ? (
+        <main className="mx-auto grid max-w-3xl gap-3 px-3 py-8 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h1 className="text-base font-extrabold">{lang === "es" ? "Puesto WashUp" : "WashUp booth"}</h1>
+            <h1 className="text-base font-extrabold">{lang === "es" ? "Fichar" : "Clock in"}</h1>
             <p className="mt-1 text-xs text-slate-500">
-              {lang === "es"
-                ? "Escribe el código del puesto para ver pedidos y probar WashAssist."
-                : "Enter the booth code to see orders and run WashAssist tests."}
+              {lang === "es" ? "Entra con tu código personal. Tu nombre queda en el turno." : "Enter your personal code. Your name joins the on-shift roster."}
             </p>
             {error ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{error}</p> : null}
+            <input className="field mt-3" type="password" autoComplete="current-password" value={pin} onChange={(event) => setPin(event.target.value)} data-testid="clock-code" />
+            <button
+              type="button"
+              className="btn-blue mt-3 w-full"
+              disabled={!checked || busyId === "clock" || pin.length < 4}
+              data-testid="clock-in"
+              onClick={() => {
+                setBusyId("clock");
+                setError("");
+                void api<{ shift: { id: string; name: string } }>("/api/staff/clock-in", { method: "POST", body: JSON.stringify({ code: pin }) })
+                  .then((data) => {
+                    setShift(data.shift);
+                    setPin("");
+                  })
+                  .catch(() => setError(lang === "es" ? "Ese código personal no coincide." : "That personal code does not match."))
+                  .finally(() => setBusyId(null));
+              }}
+            >
+              {lang === "es" ? "Fichar entrada" : "Clock in"}
+            </button>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-base font-extrabold">{lang === "es" ? "Gerencia" : "Manager"}</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {lang === "es"
+                ? "Julz abre esto con el código del puesto para dar códigos personales. Carlos, Maya, Luis y Julz ya están en la lista."
+                : "Julz opens this with the booth code to set personal codes. Carlos, Maya, Luis, and Julz are already on the list."}
+            </p>
             <input className="field mt-3" type="password" autoComplete="current-password" value={boothCode} onChange={(event) => setBoothCode(event.target.value)} data-testid="booth-code" />
-            <button type="button" className="btn-blue mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.length < 1} onClick={unlockBooth} data-testid="booth-unlock">
-              {lang === "es" ? "Abrir puesto" : "Open booth"}
+            <button type="button" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.length < 1} onClick={unlockBooth} data-testid="booth-unlock">
+              {lang === "es" ? "Abrir gerencia" : "Open manager"}
             </button>
           </div>
         </main>
       ) : (
       <main className="mx-auto grid max-w-6xl gap-4 px-3 py-4 lg:grid-cols-5 sm:px-5">
         <section className="space-y-3 lg:col-span-3">
+          <StaffFloor
+            lang={lang}
+            onClockOut={() => {
+              void api("/api/staff/clock-out", { method: "POST" }).then(() => setShift(null));
+            }}
+          />
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div>

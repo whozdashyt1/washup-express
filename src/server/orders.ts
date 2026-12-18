@@ -1,4 +1,5 @@
 import { detailById, pointsForSpend, rewardById, type AlertId, type DetailId, type Scent, type SupplyId } from "@/lib/constants";
+import { loanItem } from "./bays";
 import { formatLocation, formatTicketTitle } from "@/lib/copy";
 import { newId, sql, withTransaction } from "./db";
 import { ApiError } from "./errors";
@@ -127,6 +128,15 @@ export async function placeOrder(
     );
     return rows[0];
   });
+
+  if (order.type === "supply" && customer.is_parked === true) {
+    const itemKey = order.supplyId === "fragrance" ? "freshener" : order.supplyId;
+    try {
+      await loanItem(String(customer.id), Number(customer.selected_bay), itemKey);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== "BAY_CLEANUP") throw error;
+    }
+  }
 
   const englishTitle = formatTicketTitle("en", titleKey, titleParams);
   const englishLocation = formatLocation("en", location.locationKey, location.locationParams);

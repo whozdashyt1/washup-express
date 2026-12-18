@@ -142,7 +142,7 @@ export async function signup(input: {
     ]);
   }
   const token = await issueSession(id);
-  return { token, customer: await getCustomer(owner, "self") };
+  return { token, customerId: id, customer: await getCustomer(owner, "self") };
 }
 
 export async function signin(contact: string, password: string) {
@@ -161,7 +161,7 @@ export async function signin(contact: string, password: string) {
   const matches = row ? await verifyPassword(password, String(row.password_hash || "")) : await verifyPassword(password, "");
   if (!row || !matches) throw new ApiError(401, "AUTH_FAILED");
   const token = await issueSession(String(row.id));
-  return { token, customer: await getCustomer(String(row.owner_sub), String(row.persona || "self")) };
+  return { token, customerId: String(row.id), customer: await getCustomer(String(row.owner_sub), String(row.persona || "self")) };
 }
 
 export async function signout(request: Request) {
