@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+*.tsbuildinfo
+.pglite
+.DS_Store
+*.log
+
+prisma/*.db
