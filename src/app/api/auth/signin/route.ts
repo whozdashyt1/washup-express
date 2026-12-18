@@ -15,12 +15,14 @@ const schema = z.object({
 export async function POST(request: Request) {
   try {
     const body = schema.parse(await readJson(request));
-    await guardGuess("signin", request);
     let result;
     try {
       result = await signin(body.contact, body.password);
     } catch (error) {
-      if (error instanceof ApiError && error.code === "AUTH_FAILED") await noteGuessFailure("signin", request);
+      if (error instanceof ApiError && error.code === "AUTH_FAILED") {
+        await guardGuess("signin", request);
+        await noteGuessFailure("signin", request);
+      }
       throw error;
     }
     await noteGuessSuccess("signin", request);

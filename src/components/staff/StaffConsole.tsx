@@ -38,6 +38,10 @@ export function StaffConsole() {
   const [checked, setChecked] = useState(false);
   const [boothCode, setBoothCode] = useState("");
   const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
+  const [showBooth, setShowBooth] = useState(false);
+  const [clockError, setClockError] = useState("");
+  const [managerError, setManagerError] = useState("");
   const [shift, setShift] = useState<{ id: string; name: string } | null>(null);
   const onDuty = unlocked || Boolean(shift);
 
@@ -153,24 +157,37 @@ export function StaffConsole() {
     return choices[ticket.publicId] ?? ticket.assignee?.id ?? joshId;
   }
 
+  function gateMessage(code: string, wrong: string): string {
+    if (code === "TOO_MANY_ATTEMPTS") return lang === "es" ? "Demasiados intentos. Espera unos minutos." : "Too many attempts. Wait a few minutes and try again.";
+    if (code === "BOOTH_UNCONFIGURED") return lang === "es" ? "El código del puesto todavía no está en App Secrets." : "Booth code isn't configured in App Secrets yet";
+    return wrong;
+  }
+
   async function unlockBooth() {
     setBusyId("booth");
-    setError("");
+    setManagerError("");
     try {
-      await api("/api/staff/unlock", { method: "POST", body: JSON.stringify({ code: boothCode }) });
+      await api("/api/staff/unlock", { method: "POST", body: JSON.stringify({ code: boothCode.trim() }) });
       setUnlocked(true);
       setBoothCode("");
     } catch (reason) {
       const code = reason instanceof RequestError ? reason.code : "";
-      setError(
-        code === "TOO_MANY_ATTEMPTS"
-          ? lang === "es"
-            ? "Demasiados intentos. Espera unos minutos."
-            : "Too many attempts. Wait a few minutes and try again."
-          : lang === "es"
-            ? "Ese código del puesto no coincide."
-            : "That booth code does not match.",
-      );
+      setManagerError(gateMessage(code, lang === "es" ? "Ese código del puesto no coincide." : "That booth code does not match."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function clockIn() {
+    setBusyId("clock");
+    setClockError("");
+    try {
+      const data = await api<{ shift: { id: string; name: string } }>("/api/staff/clock-in", { method: "POST", body: JSON.stringify({ code: pin.trim() }) });
+      setShift(data.shift);
+      setPin("");
+    } catch (reason) {
+      const code = reason instanceof RequestError ? reason.code : "";
+      setClockError(gateMessage(code, lang === "es" ? "Ese código personal no coincide." : "That personal code does not match."));
     } finally {
       setBusyId(null);
     }
@@ -181,56 +198,52 @@ export function StaffConsole() {
       <SiteHeader lang={lang} onLang={setLang} />
       {!checked || !onDuty ? (
         <main className="mx-auto grid max-w-3xl gap-3 px-3 py-8 sm:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <form
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void clockIn();
+            }}
+          >
             <h1 className="text-base font-extrabold">{lang === "es" ? "Fichar" : "Clock in"}</h1>
             <p className="mt-1 text-xs text-slate-500">
               {lang === "es" ? "Entra con tu código personal. Tu nombre queda en el turno." : "Enter your personal code. Your name joins the on-shift roster."}
             </p>
-            {error ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{error}</p> : null}
-            <input className="field mt-3" type="password" autoComplete="current-password" value={pin} onChange={(event) => setPin(event.target.value)} data-testid="clock-code" />
-            <button
-              type="button"
-              className="btn-blue mt-3 w-full"
-              disabled={!checked || busyId === "clock" || pin.length < 4}
-              data-testid="clock-in"
-              onClick={() => {
-                setBusyId("clock");
-                setError("");
-                void api<{ shift: { id: string; name: string } }>("/api/staff/clock-in", { method: "POST", body: JSON.stringify({ code: pin }) })
-                  .then((data) => {
-                    setShift(data.shift);
-                    setPin("");
-                  })
-                  .catch((reason: unknown) => {
-                    const code = reason instanceof RequestError ? reason.code : "";
-                    setError(
-                      code === "TOO_MANY_ATTEMPTS"
-                        ? lang === "es"
-                          ? "Demasiados intentos. Espera unos minutos."
-                          : "Too many attempts. Wait a few minutes and try again."
-                        : lang === "es"
-                          ? "Ese código personal no coincide."
-                          : "That personal code does not match.",
-                    );
-                  })
-                  .finally(() => setBusyId(null));
-              }}
-            >
+            {clockError ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" role="alert">{clockError}</p> : null}
+            <div className="mt-3 flex gap-2">
+              <input className="field" type={showPin ? "text" : "password"} autoComplete="current-password" value={pin} onChange={(event) => setPin(event.target.value)} data-testid="clock-code" />
+              <button type="button" className="btn-ghost shrink-0 text-xs" onClick={() => setShowPin((current) => !current)}>
+                {showPin ? (lang === "es" ? "Ocultar" : "Hide") : lang === "es" ? "Ver" : "Show"}
+              </button>
+            </div>
+            <button type="submit" className="btn-blue mt-3 w-full" disabled={!checked || busyId === "clock" || pin.trim().length < 4} data-testid="clock-in">
               {lang === "es" ? "Fichar entrada" : "Clock in"}
             </button>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          </form>
+          <form
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void unlockBooth();
+            }}
+          >
             <h2 className="text-base font-extrabold">{lang === "es" ? "Gerencia" : "Manager"}</h2>
             <p className="mt-1 text-xs text-slate-500">
               {lang === "es"
-                ? "Julz abre esto con el código del puesto para dar códigos personales. Julz, Josh, Tony, Orlando y Manuel ya están en la lista."
-                : "Julz opens this with the booth code to set personal codes. Julz, Josh, Tony, Orlando, and Manuel are already on the list."}
+                ? "Pega el valor de WASHUP_BOOTH_TOKEN, no el nombre. Julz, Josh, Tony, Orlando y Manuel ya están en la lista."
+                : "Paste the WASHUP_BOOTH_TOKEN value, not the name. Julz, Josh, Tony, Orlando, and Manuel are already on the list."}
             </p>
-            <input className="field mt-3" type="password" autoComplete="current-password" value={boothCode} onChange={(event) => setBoothCode(event.target.value)} data-testid="booth-code" />
-            <button type="button" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.length < 1} onClick={unlockBooth} data-testid="booth-unlock">
+            {managerError ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" role="alert" data-testid="manager-error">{managerError}</p> : null}
+            <div className="mt-3 flex gap-2">
+              <input className="field" type={showBooth ? "text" : "password"} autoComplete="current-password" value={boothCode} onChange={(event) => setBoothCode(event.target.value)} data-testid="booth-code" />
+              <button type="button" className="btn-ghost shrink-0 text-xs" onClick={() => setShowBooth((current) => !current)} data-testid="booth-visibility">
+                {showBooth ? (lang === "es" ? "Ocultar" : "Hide") : lang === "es" ? "Ver" : "Show"}
+              </button>
+            </div>
+            <button type="submit" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.trim().length < 1} data-testid="booth-unlock">
               {lang === "es" ? "Abrir gerencia" : "Open manager"}
             </button>
-          </div>
+          </form>
         </main>
       ) : (
       <main className="mx-auto grid max-w-6xl gap-4 px-3 py-4 lg:grid-cols-5 sm:px-5">

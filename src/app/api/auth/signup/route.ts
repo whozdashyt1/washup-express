@@ -2,7 +2,7 @@ import { z } from "zod";
 import { customerBay, customerNotices } from "@/server/bays";
 import { signup, applySessionCookie } from "@/server/session";
 import { handle, ok, readJson } from "@/server/http";
-import { guardSignup } from "@/server/throttle";
+import { guardSignup, noteSignup } from "@/server/throttle";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,7 @@ export async function POST(request: Request) {
     const body = schema.parse(await readJson(request));
     await guardSignup(request);
     const result = await signup(body);
+    await noteSignup(request);
     return applySessionCookie(
       ok({ customer: result.customer, bay: await customerBay(result.customerId), notices: await customerNotices(result.customerId) }),
       request,

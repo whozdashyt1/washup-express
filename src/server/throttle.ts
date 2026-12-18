@@ -51,15 +51,11 @@ export async function clearAttempt(bucket: string): Promise<void> {
 }
 
 export async function guardGuess(kind: string, request: Request): Promise<void> {
-  const ip = clientKey(request);
-  await guardAttempt(`${kind}:${ip}`, 5);
-  await guardAttempt(`${kind}:all`, 40);
+  await guardAttempt(`${kind}:${clientKey(request)}`, 8);
 }
 
 export async function noteGuessFailure(kind: string, request: Request): Promise<void> {
-  const ip = clientKey(request);
-  await failAttempt(`${kind}:${ip}`, 5);
-  await failAttempt(`${kind}:all`, 40);
+  await failAttempt(`${kind}:${clientKey(request)}`, 8);
 }
 
 export async function noteGuessSuccess(kind: string, request: Request): Promise<void> {
@@ -67,9 +63,9 @@ export async function noteGuessSuccess(kind: string, request: Request): Promise<
 }
 
 export async function guardSignup(request: Request): Promise<void> {
-  const ip = clientKey(request);
-  await guardAttempt(`signup:${ip}`, 8);
-  await guardAttempt("signup:all", 40);
-  await failAttempt(`signup:${ip}`, 8);
-  await failAttempt("signup:all", 40);
+  await guardAttempt(`signup:${clientKey(request)}`, 30);
+}
+
+export async function noteSignup(request: Request): Promise<void> {
+  await failAttempt(`signup:${clientKey(request)}`, 30);
 }

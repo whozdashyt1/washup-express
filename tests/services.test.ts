@@ -7,7 +7,7 @@ import { acceptRetention, confirmCancellation, declineRetention, startRetention 
 import { seed } from "@/server/seed";
 import { clearDoneTickets, listTickets, updateTicket } from "@/server/tickets";
 import { ApiError } from "@/server/errors";
-import { failAttempt, guardAttempt } from "@/server/throttle";
+import { clearAttempt, failAttempt, guardAttempt } from "@/server/throttle";
 
 const OWNER = "user:test";
 
@@ -20,6 +20,8 @@ describe("sign-in lockout", () => {
     const bucket = `test-lock:${Date.now()}`;
     for (let attempt = 0; attempt < 5; attempt += 1) await failAttempt(bucket, 5);
     await expect(guardAttempt(bucket, 5)).rejects.toMatchObject({ code: "TOO_MANY_ATTEMPTS" });
+    await clearAttempt(bucket);
+    await expect(guardAttempt(bucket, 5)).resolves.toBeUndefined();
   });
 });
 
