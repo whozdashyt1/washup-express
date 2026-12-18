@@ -2,7 +2,7 @@
 
 Mobile-first customer app and live staff dispatch console for WashUp Express at **8405 N. Houston Rosslyn Rd.**
 
-The original click-through prototype is preserved at [`prototype/index.html`](prototype/index.html). This app keeps its branding (`#0B4F9C`, `#6BC048`), English/Spanish copy, loyalty rules, and the 3-step membership save ladder, and stores them in SQLite so a reload does not wipe the visit.
+The original click-through prototype is preserved at [`prototype/index.html`](prototype/index.html). This app keeps its branding (`#0B4F9C`, `#6BC048`), English/Spanish copy, loyalty rules, and the 3-step membership save ladder. Visits, points, and tickets are stored in Postgres so a reload does not wipe them.
 
 ## Run it
 
@@ -13,18 +13,17 @@ npm install
 npm run dev
 ```
 
-`npm run dev` creates the local SQLite database and loads sample data the first time. Open [http://localhost:3000](http://localhost:3000) for the customer app and [http://localhost:3000/staff](http://localhost:3000/staff) for the booth tablet.
+`npm run dev` starts the app. On this machine it keeps data in a local `.pglite/` folder. The published app uses its own Postgres database, created from `migrations/001_washup.sql`, which already includes the sample customers. Open [http://localhost:3000](http://localhost:3000) for the customer app and [http://localhost:3000/staff](http://localhost:3000/staff) for the booth tablet.
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Ensure the database, seed it if empty, start Next.js |
-| `npm run db:reset` | Wipe SQLite and load the sample data again |
-| `npm run db:seed` | Re-seed, replacing current rows |
-| `npm test` | Apply the schema to a throwaway database and run Vitest |
-| `npm run typecheck` | Generate the Prisma client and run `tsc` |
-| `npm run build` / `npm start` | Production build and server |
+| `npm run dev` | Start Next.js. The first request applies migrations and sample data locally |
+| `npm run db:reset` | Delete the local `.pglite/` folder. Use **Reset demo** in the app to restore sample rows without stopping the server |
+| `npm test` | Run Vitest against a temporary in-memory database |
+| `npm run typecheck` | Run `tsc` |
+| `npm run build` / `npm start` | Production build, apply hosted migrations when `DATABASE_URL` is set, then start the server |
 
-No external accounts or API keys are required. The database file is `prisma/dev.db` (gitignored).
+No API keys are required. Do not commit a database URL.
 
 ## Demo accounts
 
@@ -85,8 +84,8 @@ Membership billing for a real plan still links out to [portalv3.wash.me/washup](
 
 - `src/app` — customer route `/`, staff route `/staff`, REST handlers
 - `src/lib` — loyalty math, save-offer ladder, EN/ES copy
-- `src/server` — Prisma access and the workflows the routes call
-- `prisma/schema.prisma` — customers, ledger, vouchers, tickets, staff, WashAssist events, retention sessions
+- `src/server` — database access and the workflows the routes call
+- `migrations/001_washup.sql` — customers, ledger, vouchers, tickets, staff, WashAssist events, retention sessions, and sample rows
 - `tests` — rule tests plus database workflow tests
 
-SQLite is a single-file database for one app server. Point `DATABASE_URL` at that file; Prisma reads it from `.env`.
+Locally the app uses an embedded database when `DATABASE_URL` is unset. The published host sets `DATABASE_URL` and applies the migrations during the build.

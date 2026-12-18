@@ -2,13 +2,8 @@ node_modules
 .next
 out
 *.tsbuildinfo
-prisma/dev.db
-prisma/dev.db-journal
-prisma/test.db
-prisma/test.db-journal
-dev.db
-dev.db-journal
-test.db
-test.db-journal
+.pglite
 .DS_Store
 *.log
+
+prisma/*.db

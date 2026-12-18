@@ -1,8 +1,8 @@
-import type { TicketKind, TicketStatus } from "@/lib/constants";
-import { prisma } from "./db";
+import type { TicketStatus } from "@/lib/constants";
+import { sql } from "./db";
 import { ApiError } from "./errors";
-import { logEvent } from "./customers";
-import { serializeTicket } from "./serialize";
+import { logEvent, TICKET_SELECT } from "./customers";
+import { serializeTicket, type Row } from "./serialize";
 
 const STATUSES = new Set(["NEW", "IN_PROGRESS", "DONE", "OPEN"]);
 const KINDS = new Set(["supply", "alert", "detail", "save", "cancel"]);
@@ -13,43 +13,43 @@ export async function listTickets(filters: { status?: string | null; kind?: stri
   if (status && !STATUSES.has(status)) throw new ApiError(400, "INVALID");
   if (kind && !KINDS.has(kind)) throw new ApiError(400, "INVALID");
 
-  let customerId: string | undefined;
+  const clauses = ["t.archived = false"];
+  const params: unknown[] = [];
   if (filters.customerSlug) {
-    const customer = await prisma.customer.findUnique({ where: { slug: filters.customerSlug } });
-    if (!customer) throw new ApiError(404, "NOT_FOUND");
-    customerId = customer.id;
+    const customer = await sql<Row>("select id from customers where slug = $1", [filters.customerSlug]);
+    if (!customer[0]) throw new ApiError(404, "NOT_FOUND");
+    params.push(customer[0].id);
+    clauses.push(`t.customer_id = $${params.length}`);
+  }
+  if (kind) {
+    params.push(kind);
+    clauses.push(`t.kind = $${params.length}`);
+  }
+  if (status === "OPEN") clauses.push("t.status <> 'DONE'");
+  else if (status) {
+    params.push(status);
+    clauses.push(`t.status = $${params.length}`);
   }
 
-  const tickets = await prisma.ticket.findMany({
-    where: {
-      archived: false,
-      ...(kind ? { kind: kind as TicketKind } : {}),
-      ...(customerId ? { customerId } : {}),
-      ...(status === "OPEN" ? { status: { not: "DONE" } } : status ? { status } : {}),
-    },
-    include: { assignee: true, customer: { select: { slug: true } } },
-    orderBy: { createdAt: "desc" },
-  });
-  const openCount = await prisma.ticket.count({ where: { archived: false, status: { not: "DONE" } } });
-  return { tickets: tickets.map(serializeTicket), openCount };
+  const tickets = await sql<Row>(`${TICKET_SELECT} where ${clauses.join(" and ")} order by t.created_at desc`, params);
+  const open = await sql<Row>("select id from tickets where archived = false and status <> 'DONE'");
+  return { tickets: tickets.map(serializeTicket), openCount: open.length };
 }
 
 export async function updateTicket(publicId: string, input: { status?: "IN_PROGRESS" | "DONE"; assigneeId?: string }) {
-  const ticket = await prisma.ticket.findUnique({
-    where: { publicId },
-    include: { assignee: true, customer: { select: { slug: true } } },
-  });
-  if (!ticket || ticket.archived) throw new ApiError(404, "NOT_FOUND");
+  const found = await sql<Row>(`${TICKET_SELECT} where t.public_id = $1`, [publicId]);
+  const ticket = found[0];
+  if (!ticket || ticket.archived === true) throw new ApiError(404, "NOT_FOUND");
 
-  let assigneeId = ticket.assigneeId;
+  let assigneeId = ticket.assignee_id == null ? null : String(ticket.assignee_id);
   if (input.assigneeId) {
-    const staff = await prisma.staffMember.findFirst({ where: { id: input.assigneeId, active: true } });
-    if (!staff) throw new ApiError(400, "INVALID");
+    const staff = await sql<Row>("select id, name from staff_members where id = $1 and active = true", [input.assigneeId]);
+    if (!staff[0]) throw new ApiError(400, "INVALID");
     if (ticket.status === "DONE") throw new ApiError(400, "INVALID_TRANSITION");
-    assigneeId = staff.id;
+    assigneeId = String(staff[0].id);
   }
 
-  let status = ticket.status as TicketStatus;
+  let status = String(ticket.status) as TicketStatus;
   if (input.status && input.status !== ticket.status) {
     if (ticket.status === "NEW" && input.status === "IN_PROGRESS") {
       if (!assigneeId) throw new ApiError(400, "ASSIGNEE_REQUIRED");
@@ -61,23 +61,20 @@ export async function updateTicket(publicId: string, input: { status?: "IN_PROGR
     }
   }
 
-  const updated = await prisma.ticket.update({
-    where: { id: ticket.id },
-    data: { status, assigneeId },
-    include: { assignee: true, customer: { select: { slug: true } } },
-  });
+  await sql(`update tickets set status = $2, assignee_id = $3, updated_at = now() where id = $1`, [ticket.id, status, assigneeId]);
+  const updated = (await sql<Row>(`${TICKET_SELECT} where t.id = $1`, [ticket.id]))[0];
 
   if (ticket.status !== status && status === "IN_PROGRESS") {
     await logEvent({
       type: "ticket",
-      customerId: ticket.customerId,
-      message: `Ticket ${publicId} claimed by ${updated.assignee?.name ?? "Staff"} -> Customer notified.`,
+      customerId: String(ticket.customer_id),
+      message: `Ticket ${publicId} claimed by ${String(updated.staff_name || "Staff")} -> Customer notified.`,
     });
   }
   if (ticket.status !== status && status === "DONE") {
     await logEvent({
       type: "ticket",
-      customerId: ticket.customerId,
+      customerId: String(ticket.customer_id),
       message: `Ticket ${publicId} marked Completed.`,
     });
   }
@@ -85,14 +82,11 @@ export async function updateTicket(publicId: string, input: { status?: "IN_PROGR
 }
 
 export async function clearDoneTickets() {
-  const result = await prisma.ticket.updateMany({
-    where: { status: "DONE", archived: false },
-    data: { archived: true },
-  });
-  return { cleared: result.count };
+  const cleared = await sql<Row>("update tickets set archived = true, updated_at = now() where status = 'DONE' and archived = false returning id");
+  return { cleared: cleared.length };
 }
 
 export async function listStaff() {
-  const staff = await prisma.staffMember.findMany({ where: { active: true }, orderBy: { name: "asc" } });
-  return staff.map((member) => ({ id: member.id, name: member.name, role: member.role }));
+  const staff = await sql<Row>("select id, name, role from staff_members where active = true order by name asc");
+  return staff.map((member) => ({ id: String(member.id), name: String(member.name), role: String(member.role) }));
 }

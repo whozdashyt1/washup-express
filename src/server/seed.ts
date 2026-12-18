@@ -1,4 +1,4 @@
-import { prisma } from "./db";
+import { sql } from "./db";
 
 function hoursAgo(hours: number): Date {
   return new Date(Date.now() - hours * 60 * 60 * 1000);
@@ -10,156 +10,88 @@ function minutesAgo(minutes: number): Date {
 
 export async function seed(options?: { ifEmpty?: boolean }) {
   if (options?.ifEmpty) {
-    const count = await prisma.customer.count();
-    if (count > 0) {
+    const existing = await sql<{ id: string }>("select id from customers limit 1");
+    if (existing.length > 0) {
       console.log("Database already has customers; skipping seed.");
       return { seeded: false as const };
     }
   }
 
-  await prisma.$transaction([
-    prisma.washAssistEvent.deleteMany(),
-    prisma.ticket.deleteMany(),
-    prisma.ledgerEntry.deleteMany(),
-    prisma.voucher.deleteMany(),
-    prisma.annualSaveUsage.deleteMany(),
-    prisma.retentionSession.deleteMany(),
-    prisma.customer.deleteMany(),
-    prisma.staffMember.deleteMany(),
-  ]);
+  await sql("delete from wash_assist_events");
+  await sql("delete from tickets");
+  await sql("delete from ledger_entries");
+  await sql("delete from vouchers");
+  await sql("delete from annual_save_usages");
+  await sql("delete from retention_sessions");
+  await sql("delete from customers");
+  await sql("delete from staff_members");
 
-  const [carlos, maya, luis] = await Promise.all([
-    prisma.staffMember.create({ data: { name: "Carlos", role: "Lead Associate" } }),
-    prisma.staffMember.create({ data: { name: "Maya", role: "Bay Attendant" } }),
-    prisma.staffMember.create({ data: { name: "Luis", role: "Site Lead" } }),
-  ]);
+  await sql(
+    `insert into staff_members (id, name, role) values
+      ('staff_carlos', 'Carlos', 'Lead Associate'),
+      ('staff_maya', 'Maya', 'Bay Attendant'),
+      ('staff_luis', 'Luis', 'Site Lead')`,
+  );
 
-  const jordan = await prisma.customer.create({
-    data: {
-      slug: "guest-jordan",
-      name: "Jordan Hale",
-      phone: "",
-      plate: "",
-      tier: "NEW",
-      enrolled: false,
-      points: 0,
-      membershipStatus: "NONE",
-      vehicleMake: "",
-      vehicleColor: "",
-      isParked: true,
-      selectedBay: 1,
-      fragranceScent: "Cherry Scent",
-    },
-  });
+  await sql(
+    `insert into customers (
+      id, slug, name, phone, plate, vehicle_make, vehicle_color, tier, enrolled, points,
+      membership_status, plan_name, plan_price_cents, single_wash_price_cents, monthly_washes,
+      referral_code, fragrance_scent, is_parked, selected_bay
+    ) values
+      ('cust_jordan', 'guest-jordan', 'Jordan Hale', '', '', '', '', 'NEW', false, 0, 'NONE', '', 0, 0, 0, '', 'Cherry Scent', true, 1),
+      ('cust_alex', 'rewards-alex', 'Alex Rivera', '832-555-0148', 'TX-RWD221', 'Honda Accord', 'Gray', 'REWARDS', true, 340, 'NONE', '', 0, 0, 0, 'WASH-ALEX', 'New Car Scent', true, 3),
+      ('cust_sarah', 'express-sarah', 'Sarah M.', '832-555-0188', 'TX-WUP8405', 'Toyota Camry', 'White', 'EXPRESS', true, 1420, 'ACTIVE', 'Ultimate WashUp', 3999, 2500, 4, 'WASH-SARAH', 'Cherry Scent', true, 7)`,
+  );
 
-  const alex = await prisma.customer.create({
-    data: {
-      slug: "rewards-alex",
-      name: "Alex Rivera",
-      phone: "832-555-0148",
-      plate: "TX-RWD221",
-      tier: "REWARDS",
-      enrolled: true,
-      points: 340,
-      membershipStatus: "NONE",
-      referralCode: "WASH-ALEX",
-      vehicleMake: "Honda Accord",
-      vehicleColor: "Gray",
-      isParked: true,
-      selectedBay: 3,
-      fragranceScent: "New Car Scent",
-    },
-  });
-
-  const sarah = await prisma.customer.create({
-    data: {
-      slug: "express-sarah",
-      name: "Sarah M.",
-      phone: "832-555-0188",
-      plate: "TX-WUP8405",
-      tier: "EXPRESS",
-      enrolled: true,
-      points: 1420,
-      membershipStatus: "ACTIVE",
-      planName: "Ultimate WashUp",
-      planPriceCents: 3999,
-      singleWashPriceCents: 2500,
-      monthlyWashes: 4,
-      referralCode: "WASH-SARAH",
-      vehicleMake: "Toyota Camry",
-      vehicleColor: "White",
-      isParked: true,
-      selectedBay: 7,
-      fragranceScent: "Cherry Scent",
-    },
-  });
-
-  await prisma.ledgerEntry.createMany({
-    data: [
-      { customerId: sarah.id, labelKey: "ledger.renewalBonus", points: 400, createdAt: hoursAgo(49) },
-      {
-        customerId: sarah.id,
-        labelKey: "ledger.detail",
-        labelParams: JSON.stringify({ service: "hand-dry", amount: "12", mult: "2" }),
-        points: 240,
-        createdAt: hoursAgo(121),
-      },
-      { customerId: sarah.id, labelKey: "ledger.dailyVisit", points: 25, createdAt: hoursAgo(123) },
-      {
-        customerId: sarah.id,
-        labelKey: "ledger.referralNamed",
-        labelParams: JSON.stringify({ name: "Marco R." }),
-        points: 250,
-        createdAt: hoursAgo(15 * 24),
-      },
-      {
-        customerId: alex.id,
-        labelKey: "ledger.singleWash",
-        labelParams: JSON.stringify({ amount: "20" }),
-        points: 200,
-        createdAt: hoursAgo(3 * 24 + 2),
-      },
-      { customerId: alex.id, labelKey: "ledger.signup", points: 100, createdAt: hoursAgo(14 * 24) },
-      { customerId: alex.id, labelKey: "ledger.freeSplash", points: 40, createdAt: hoursAgo(14 * 24 + 3) },
+  await sql(
+    `insert into ledger_entries (id, customer_id, label_key, label_params, points, created_at) values
+      ($1, 'cust_sarah', 'ledger.renewalBonus', '{}', 400, $2),
+      ($3, 'cust_sarah', 'ledger.detail', '{"service":"hand-dry","amount":"12","mult":"2"}', 240, $4),
+      ($5, 'cust_sarah', 'ledger.dailyVisit', '{}', 25, $6),
+      ($7, 'cust_sarah', 'ledger.referralNamed', '{"name":"Marco R."}', 250, $8),
+      ($9, 'cust_alex', 'ledger.singleWash', '{"amount":"20"}', 200, $10),
+      ($11, 'cust_alex', 'ledger.signup', '{}', 100, $12),
+      ($13, 'cust_alex', 'ledger.freeSplash', '{}', 40, $14)`,
+    [
+      "led_sarah_renewal",
+      hoursAgo(49),
+      "led_sarah_detail",
+      hoursAgo(121),
+      "led_sarah_visit",
+      hoursAgo(123),
+      "led_sarah_referral",
+      hoursAgo(15 * 24),
+      "led_alex_wash",
+      hoursAgo(3 * 24 + 2),
+      "led_alex_signup",
+      hoursAgo(14 * 24),
+      "led_alex_splash",
+      hoursAgo(14 * 24 + 3),
     ],
-  });
+  );
 
-  await prisma.voucher.create({
-    data: {
-      customerId: sarah.id,
-      titleKey: "voucher.airBottle",
-      code: "WUP-AIR92",
-      createdAt: hoursAgo(10 * 24),
-    },
-  });
+  await sql(
+    `insert into vouchers (id, customer_id, title_key, code, created_at) values ('vch_air', 'cust_sarah', 'voucher.airBottle', 'WUP-AIR92', $1)`,
+    [hoursAgo(10 * 24)],
+  );
 
-  await prisma.ticket.create({
-    data: {
-      publicId: "T-104",
-      kind: "detail",
-      titleKey: "ticket.detail",
-      titleParams: JSON.stringify({ service: "rims" }),
-      priceLabel: "$15.00",
-      paid: true,
-      locationKey: "bay",
-      locationParams: JSON.stringify({ bay: "4" }),
-      customerId: sarah.id,
-      customerLabel: "Sarah M. (Express 2x · TX-WUP8405)",
-      status: "IN_PROGRESS",
-      assigneeId: carlos.id,
-      createdAt: minutesAgo(2),
-    },
-  });
+  await sql(
+    `insert into tickets (
+      id, public_id, kind, title_key, title_params, price_label, paid, location_key, location_params,
+      customer_id, customer_label, status, assignee_id, created_at
+    ) values (
+      'tkt_104', 'T-104', 'detail', 'ticket.detail', '{"service":"rims"}', '$15.00', true, 'bay', '{"bay":"4"}',
+      'cust_sarah', 'Sarah M. (Express 2x · TX-WUP8405)', 'IN_PROGRESS', 'staff_carlos', $1
+    )`,
+    [minutesAgo(2)],
+  );
 
-  await prisma.washAssistEvent.create({
-    data: {
-      type: "sync",
-      customerId: sarah.id,
-      message: "WashAssist sync ready: portalv3.wash.me/washup linked for membership billing.",
-      createdAt: hoursAgo(1),
-    },
-  });
+  await sql(
+    `insert into wash_assist_events (id, type, message, customer_id, created_at) values ($1, 'sync', $2, 'cust_sarah', $3)`,
+    ["evt_sync", "WashAssist sync ready: portalv3.wash.me/washup linked for membership billing.", hoursAgo(1)],
+  );
 
-  console.log(`Seeded WashUp Express (${jordan.slug}, ${alex.slug}, ${sarah.slug}; staff ${carlos.name}, ${maya.name}, ${luis.name}).`);
+  console.log("Seeded WashUp Express (guest-jordan, rewards-alex, express-sarah; staff Carlos, Maya, Luis).");
   return { seeded: true as const };
 }

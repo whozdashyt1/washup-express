@@ -7,20 +7,21 @@ import {
   pointsForSpend,
   referralPoints,
 } from "@/lib/constants";
-import { prisma } from "./db";
+import { newId, sql } from "./db";
 import { ApiError } from "./errors";
 import { getCustomer, logEvent } from "./customers";
+import type { Row } from "./serialize";
 
 async function requireBySlugOrPlate(input: { customerSlug?: string; plate?: string }) {
   if (input.customerSlug) {
-    const customer = await prisma.customer.findUnique({ where: { slug: input.customerSlug } });
-    if (!customer) throw new ApiError(404, "NOT_FOUND");
-    return customer;
+    const customer = await sql<Row>("select * from customers where slug = $1", [input.customerSlug]);
+    if (!customer[0]) throw new ApiError(404, "NOT_FOUND");
+    return customer[0];
   }
   if (input.plate) {
-    const customer = await prisma.customer.findFirst({ where: { plate: input.plate.trim().toUpperCase() } });
-    if (!customer) throw new ApiError(404, "NOT_FOUND");
-    return customer;
+    const customer = await sql<Row>("select * from customers where plate = $1 limit 1", [input.plate.trim().toUpperCase()]);
+    if (!customer[0]) throw new ApiError(404, "NOT_FOUND");
+    return customer[0];
   }
   throw new ApiError(400, "INVALID");
 }
@@ -28,58 +29,53 @@ async function requireBySlugOrPlate(input: { customerSlug?: string; plate?: stri
 export async function simulateVisit(input: { customerSlug?: string; plate?: string; now?: Date; source?: string }) {
   const now = input.now ?? new Date();
   const customer = await requireBySlugOrPlate(input);
-  if (!customer.enrolled) throw new ApiError(400, "ENROLL_REQUIRED");
+  if (customer.enrolled !== true) throw new ApiError(400, "ENROLL_REQUIRED");
   const today = houstonDate(now);
-
   let message = "";
   let pointsAwarded = 0;
 
   if (customer.tier === "EXPRESS") {
-    const claimed = await prisma.customer.updateMany({
-      where: {
-        id: customer.id,
-        OR: [{ dailyVisitAwardedOn: null }, { dailyVisitAwardedOn: { not: today } }],
-      },
-      data: {
-        points: { increment: MEMBER_DAILY_VISIT_POINTS },
-        monthlyWashes: { increment: 1 },
-        dailyVisitAwardedOn: today,
-      },
-    });
-    if (claimed.count === 1) {
+    const claimed = await sql<Row>(
+      `update customers
+       set points = points + $2, monthly_washes = monthly_washes + 1, daily_visit_awarded_on = $3, updated_at = now()
+       where id = $1 and (daily_visit_awarded_on is null or daily_visit_awarded_on <> $3)
+       returning id`,
+      [customer.id, MEMBER_DAILY_VISIT_POINTS, today],
+    );
+    if (claimed.length === 1) {
       pointsAwarded = MEMBER_DAILY_VISIT_POINTS;
-      await prisma.ledgerEntry.create({
-        data: { customerId: customer.id, labelKey: "ledger.dailyVisitCap", points: pointsAwarded, createdAt: now },
-      });
+      await sql(`insert into ledger_entries (id, customer_id, label_key, points, created_at) values ($1, $2, 'ledger.dailyVisitCap', $3, $4)`, [
+        newId(),
+        customer.id,
+        pointsAwarded,
+        now,
+      ]);
       message = "WashAssist LPR scan: Member 1st wash today -> +25 pts awarded.";
     } else {
-      await prisma.ledgerEntry.create({
-        data: { customerId: customer.id, labelKey: "ledger.secondVisit", points: 0, createdAt: now },
-      });
+      await sql(`insert into ledger_entries (id, customer_id, label_key, points, created_at) values ($1, $2, 'ledger.secondVisit', 0, $3)`, [
+        newId(),
+        customer.id,
+        now,
+      ]);
       message = "WashAssist LPR scan: Member 2nd wash today -> 0 pts (1 visit/day cap enforced).";
     }
   } else {
     pointsAwarded = pointsForSpend(NON_MEMBER_VISIT_DOLLARS, "REWARDS");
-    await prisma.customer.update({ where: { id: customer.id }, data: { points: { increment: pointsAwarded } } });
-    await prisma.ledgerEntry.create({
-      data: {
-        customerId: customer.id,
-        labelKey: "ledger.singleWash",
-        labelParams: JSON.stringify({ amount: String(NON_MEMBER_VISIT_DOLLARS) }),
-        points: pointsAwarded,
-        createdAt: now,
-      },
-    });
+    await sql(`update customers set points = points + $2, updated_at = now() where id = $1`, [customer.id, pointsAwarded]);
+    await sql(
+      `insert into ledger_entries (id, customer_id, label_key, label_params, points, created_at) values ($1, $2, 'ledger.singleWash', $3, $4, $5)`,
+      [newId(), customer.id, JSON.stringify({ amount: String(NON_MEMBER_VISIT_DOLLARS) }), pointsAwarded, now],
+    );
     message = `WashAssist POS sync: Non-member paid $${NON_MEMBER_VISIT_DOLLARS} -> +${pointsAwarded} pts (1x rate).`;
   }
 
   await logEvent({
     type: "visit",
-    customerId: customer.id,
+    customerId: String(customer.id),
     message,
     payload: { source: input.source ?? "simulation", pointsAwarded },
   });
-  return { message, pointsAwarded, customer: await getCustomer(customer.slug) };
+  return { message, pointsAwarded, customer: await getCustomer(String(customer.slug)) };
 }
 
 export async function simulateRenewal(input: { customerSlug?: string; plate?: string; source?: string }) {
@@ -87,54 +83,51 @@ export async function simulateRenewal(input: { customerSlug?: string; plate?: st
   if (customer.tier !== "EXPRESS") {
     await logEvent({
       type: "renewal",
-      customerId: customer.id,
+      customerId: String(customer.id),
       message: "Monthly renewal skipped: customer is not on an Unlimited Membership.",
       payload: { source: input.source ?? "simulation" },
     });
     throw new ApiError(400, "NOT_UNLIMITED");
   }
 
-  const price = money(customer.planPriceCents || 3999);
-  await prisma.customer.update({
-    where: { id: customer.id },
-    data: { points: { increment: EXPRESS_RENEWAL_POINTS } },
-  });
-  await prisma.ledgerEntry.create({
-    data: { customerId: customer.id, labelKey: "ledger.renewalBilling", points: EXPRESS_RENEWAL_POINTS },
-  });
+  const price = money(Number(customer.plan_price_cents) || 3999);
+  await sql(`update customers set points = points + $2, updated_at = now() where id = $1`, [customer.id, EXPRESS_RENEWAL_POINTS]);
+  await sql(`insert into ledger_entries (id, customer_id, label_key, points) values ($1, $2, 'ledger.renewalBilling', $3)`, [
+    newId(),
+    customer.id,
+    EXPRESS_RENEWAL_POINTS,
+  ]);
   const message = `WashAssist Billing Webhook: $${price} paid -> +400 Express Loyalty points.`;
   await logEvent({
     type: "renewal",
-    customerId: customer.id,
+    customerId: String(customer.id),
     message,
     payload: { source: input.source ?? "simulation", points: EXPRESS_RENEWAL_POINTS },
   });
-  return { message, pointsAwarded: EXPRESS_RENEWAL_POINTS, customer: await getCustomer(customer.slug) };
+  return { message, pointsAwarded: EXPRESS_RENEWAL_POINTS, customer: await getCustomer(String(customer.slug)) };
 }
 
 export async function simulateReferral(input: { customerSlug?: string; plate?: string; source?: string }) {
   const customer = await requireBySlugOrPlate(input);
-  if (!customer.enrolled) throw new ApiError(400, "ENROLL_FOR_REFERRAL");
+  if (customer.enrolled !== true) throw new ApiError(400, "ENROLL_FOR_REFERRAL");
   const tier = customer.tier === "EXPRESS" ? "EXPRESS" : "REWARDS";
   const bonus = referralPoints(tier);
   const mult = tier === "EXPRESS" ? "2x" : "1x";
-  await prisma.customer.update({ where: { id: customer.id }, data: { points: { increment: bonus } } });
-  await prisma.ledgerEntry.create({
-    data: {
-      customerId: customer.id,
-      labelKey: "ledger.referral",
-      labelParams: JSON.stringify({ mult }),
-      points: bonus,
-    },
-  });
+  await sql(`update customers set points = points + $2, updated_at = now() where id = $1`, [customer.id, bonus]);
+  await sql(`insert into ledger_entries (id, customer_id, label_key, label_params, points) values ($1, $2, 'ledger.referral', $3, $4)`, [
+    newId(),
+    customer.id,
+    JSON.stringify({ mult }),
+    bonus,
+  ]);
   const message = `Referral verified (friend washed) -> +${bonus} pts awarded.`;
   await logEvent({
     type: "referral",
-    customerId: customer.id,
+    customerId: String(customer.id),
     message,
     payload: { source: input.source ?? "simulation", points: bonus },
   });
-  return { message, pointsAwarded: bonus, customer: await getCustomer(customer.slug) };
+  return { message, pointsAwarded: bonus, customer: await getCustomer(String(customer.slug)) };
 }
 
 export async function recordSync(input: { customerSlug?: string; plate?: string; message?: string; source?: string }) {
@@ -142,8 +135,8 @@ export async function recordSync(input: { customerSlug?: string; plate?: string;
   let slug: string | null = null;
   if (input.customerSlug || input.plate) {
     const customer = await requireBySlugOrPlate(input);
-    customerId = customer.id;
-    slug = customer.slug;
+    customerId = String(customer.id);
+    slug = String(customer.slug);
   }
   const message = input.message?.trim() || "WashAssist webhook sync received.";
   await logEvent({ type: "sync", customerId, message, payload: { source: input.source ?? "webhook" } });

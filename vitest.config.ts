@@ -1,8 +1,6 @@
 import path from "path";
 import { defineConfig } from "vitest/config";
 
-const databaseUrl = `file:${path.resolve(__dirname, "prisma/test.db")}`;
-
 export default defineConfig({
   test: {
     environment: "node",
@@ -10,7 +8,7 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 30000,
     env: {
-      DATABASE_URL: databaseUrl,
+      DATABASE_URL: "",
     },
   },
   resolve: {

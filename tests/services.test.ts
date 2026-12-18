@@ -1,5 +1,5 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { prisma } from "@/server/db";
+import { beforeEach, describe, expect, it } from "vitest";
+import { newId, sql } from "@/server/db";
 import { enrollCustomer, getCustomer } from "@/server/customers";
 import { simulateReferral, simulateRenewal, simulateVisit } from "@/server/loyalty";
 import { placeOrder, redeemReward } from "@/server/orders";
@@ -10,10 +10,6 @@ import { ApiError } from "@/server/errors";
 
 beforeEach(async () => {
   await seed();
-});
-
-afterAll(async () => {
-  await prisma.$disconnect();
 });
 
 describe("seeded wash club", () => {
@@ -68,8 +64,8 @@ describe("loyalty events", () => {
 
   it("awards the monthly Express bonus and skips everyone else", async () => {
     await expect(simulateRenewal({ customerSlug: "rewards-alex" })).rejects.toBeInstanceOf(ApiError);
-    const skipped = await prisma.washAssistEvent.findFirst({ where: { message: { contains: "Monthly renewal skipped" } } });
-    expect(skipped).not.toBeNull();
+    const skipped = await sql<{ message: string }>("select message from wash_assist_events where message like $1", ["%Monthly renewal skipped%"]);
+    expect(skipped.length).toBeGreaterThan(0);
     const renewal = await simulateRenewal({ customerSlug: "express-sarah" });
     expect(renewal.pointsAwarded).toBe(400);
     expect(renewal.message).toBe("WashAssist Billing Webhook: $39.99 paid -> +400 Express Loyalty points.");
@@ -125,7 +121,9 @@ describe("orders and dispatch", () => {
       isParked: true,
       selectedBay: 3,
     });
-    const carlos = await prisma.staffMember.findUniqueOrThrow({ where: { name: "Carlos" } });
+    const staff = await sql<{ id: string; name: string }>("select id, name from staff_members where name = $1", ["Carlos"]);
+    const carlos = staff[0];
+    expect(carlos).toBeTruthy();
     await expect(updateTicket(created.publicId, { status: "DONE" })).rejects.toMatchObject({ code: "INVALID_TRANSITION" });
     const claimed = await updateTicket(created.publicId, { status: "IN_PROGRESS", assigneeId: carlos.id });
     expect(claimed.status).toBe("IN_PROGRESS");
@@ -135,8 +133,8 @@ describe("orders and dispatch", () => {
     await clearDoneTickets();
     const queue = await listTickets({});
     expect(queue.tickets.some((ticket) => ticket.publicId === created.publicId)).toBe(false);
-    const stored = await prisma.ticket.findUniqueOrThrow({ where: { publicId: created.publicId } });
-    expect(stored.archived).toBe(true);
+    const stored = await sql<{ archived: boolean }>("select archived from tickets where public_id = $1", [created.publicId]);
+    expect(stored[0]?.archived).toBe(true);
   });
 });
 
@@ -150,10 +148,10 @@ describe("save offer ladder", () => {
     expect(session.step).toBe("final");
     const result = await confirmCancellation("express-sarah", session.sessionId);
     expect(result.customer.membershipStatus).toBe("CANCELLED");
-    const ticket = await prisma.ticket.findUniqueOrThrow({ where: { publicId: result.publicId } });
-    expect(ticket.kind).toBe("cancel");
-    const event = await prisma.washAssistEvent.findFirst({ where: { type: "cancel" } });
-    expect(event?.message).toBe("Membership CANCELLED after declining all 3 save offers. Syncing cancellation to WashAssist.");
+    const ticket = await sql<{ kind: string }>("select kind from tickets where public_id = $1", [result.publicId]);
+    expect(ticket[0]?.kind).toBe("cancel");
+    const event = await sql<{ message: string }>("select message from wash_assist_events where type = 'cancel' limit 1");
+    expect(event[0]?.message).toBe("Membership CANCELLED after declining all 3 save offers. Syncing cancellation to WashAssist.");
     await expect(startRetention("express-sarah", "price")).rejects.toMatchObject({ code: "NOT_MEMBER" });
   });
 
@@ -171,10 +169,11 @@ describe("save offer ladder", () => {
   });
 
   it("offers 50% again after 365 days", async () => {
-    const sarah = await prisma.customer.findUniqueOrThrow({ where: { slug: "express-sarah" } });
-    await prisma.annualSaveUsage.create({
-      data: { customerId: sarah.id, tierKey: "50", usedAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000) },
-    });
+    const sarah = await sql<{ id: string }>("select id from customers where slug = 'express-sarah'");
+    await sql(
+      "insert into annual_save_usages (id, customer_id, tier_key, used_at) values ($1, $2, '50', $3)",
+      [newId(), sarah[0].id, new Date(Date.now() - 400 * 24 * 60 * 60 * 1000)],
+    );
     const session = await startRetention("express-sarah", "price");
     expect(session.offers[0].id).toBe("off_50");
   });

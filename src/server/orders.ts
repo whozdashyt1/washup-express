@@ -1,8 +1,9 @@
 import { detailById, pointsForSpend, rewardById, type AlertId, type DetailId, type Scent, type SupplyId } from "@/lib/constants";
-import { prisma } from "./db";
+import { formatLocation, formatTicketTitle } from "@/lib/copy";
+import { newId, sql, withTransaction } from "./db";
 import { ApiError } from "./errors";
 import { code, customerLabel, getCustomer, logEvent, nextPublicId } from "./customers";
-import { formatLocation, formatTicketTitle } from "@/lib/copy";
+import type { Row } from "./serialize";
 
 type Profile = {
   isParked: boolean;
@@ -12,31 +13,32 @@ type Profile = {
   fragranceScent?: Scent;
 };
 
-async function applyProfile(slug: string, profile: Profile) {
-  const existing = await prisma.customer.findUnique({ where: { slug } });
-  if (!existing) throw new ApiError(404, "NOT_FOUND");
-  return prisma.customer.update({
-    where: { slug },
-    data: {
-      isParked: profile.isParked,
-      selectedBay: profile.selectedBay,
-      vehicleMake: profile.vehicleMake?.trim() ?? existing.vehicleMake,
-      vehicleColor: profile.vehicleColor?.trim() ?? existing.vehicleColor,
-      fragranceScent: profile.fragranceScent ?? existing.fragranceScent,
-    },
-  });
+function text(row: Row, key: string): string {
+  const value = row[key];
+  return value == null ? "" : String(value);
 }
 
-function locationOf(customer: { isParked: boolean; selectedBay: number; vehicleColor: string; vehicleMake: string }): {
-  locationKey: string;
-  locationParams: Record<string, string>;
-} {
-  if (customer.isParked) {
-    return { locationKey: "bay", locationParams: { bay: String(customer.selectedBay) } };
+async function applyProfile(slug: string, profile: Profile) {
+  const existing = await sql<Row>("select * from customers where slug = $1", [slug]);
+  if (!existing[0]) throw new ApiError(404, "NOT_FOUND");
+  const row = existing[0];
+  const vehicleMake = profile.vehicleMake !== undefined ? profile.vehicleMake.trim() : text(row, "vehicle_make");
+  const vehicleColor = profile.vehicleColor !== undefined ? profile.vehicleColor.trim() : text(row, "vehicle_color");
+  const fragrance = profile.fragranceScent ?? text(row, "fragrance_scent");
+  const updated = await sql<Row>(
+    `update customers set is_parked = $2, selected_bay = $3, vehicle_make = $4, vehicle_color = $5, fragrance_scent = $6, updated_at = now() where id = $1 returning *`,
+    [row.id, profile.isParked, profile.selectedBay, vehicleMake, vehicleColor, fragrance],
+  );
+  return updated[0];
+}
+
+function locationOf(customer: Row): { locationKey: string; locationParams: Record<string, string> } {
+  if (customer.is_parked === true) {
+    return { locationKey: "bay", locationParams: { bay: String(customer.selected_bay) } };
   }
   return {
     locationKey: "tunnel",
-    locationParams: { color: customer.vehicleColor || "Unknown Color", make: customer.vehicleMake || "Vehicle" },
+    locationParams: { color: text(customer, "vehicle_color") || "Unknown Color", make: text(customer, "vehicle_make") || "Vehicle" },
   };
 }
 
@@ -48,8 +50,8 @@ export async function placeOrder(
     | ({ type: "detail"; serviceId: DetailId } & Profile),
 ) {
   const customer = await applyProfile(slug, order);
-  if (order.type === "detail" && !customer.isParked) {
-    if (!customer.vehicleMake.trim() || !customer.vehicleColor.trim()) {
+  if (order.type === "detail" && customer.is_parked !== true) {
+    if (!text(customer, "vehicle_make").trim() || !text(customer, "vehicle_color").trim()) {
       throw new ApiError(400, "NEED_VEHICLE");
     }
   }
@@ -61,11 +63,12 @@ export async function placeOrder(
   let paid = false;
   let kind: "supply" | "alert" | "detail" = "alert";
   let pointsAwarded = 0;
+  const tier = text(customer, "tier");
 
   if (order.type === "supply") {
     kind = "supply";
     titleKey = "ticket.supply";
-    titleParams = { item: order.supplyId, scent: customer.fragranceScent };
+    titleParams = { item: order.supplyId, scent: text(customer, "fragrance_scent") };
   } else if (order.type === "alert") {
     kind = "alert";
     titleKey = "ticket.alert";
@@ -78,96 +81,97 @@ export async function placeOrder(
     titleParams = { service: detail.id };
     priceLabel = `$${detail.price.toFixed(2)}`;
     paid = true;
-    if (customer.enrolled) {
-      pointsAwarded = pointsForSpend(detail.price, customer.tier === "EXPRESS" ? "EXPRESS" : "REWARDS");
+    if (customer.enrolled === true) {
+      pointsAwarded = pointsForSpend(detail.price, tier === "EXPRESS" ? "EXPRESS" : "REWARDS");
     }
   }
 
-  const ticket = await prisma.$transaction(async (tx) => {
+  const label = customerLabel({ name: text(customer, "name"), tier, plate: text(customer, "plate") });
+  const ticket = await withTransaction(async (query) => {
     if (pointsAwarded > 0 && order.type === "detail") {
       const detail = detailById(order.serviceId)!;
-      await tx.customer.update({
-        where: { id: customer.id },
-        data: { points: { increment: pointsAwarded } },
-      });
-      await tx.ledgerEntry.create({
-        data: {
-          customerId: customer.id,
-          labelKey: "ledger.detail",
-          labelParams: JSON.stringify({
-            service: detail.id,
-            amount: String(detail.price),
-            mult: customer.tier === "EXPRESS" ? "2" : "1",
-          }),
-          points: pointsAwarded,
-        },
-      });
+      await query(`update customers set points = points + $2, updated_at = now() where id = $1`, [customer.id, pointsAwarded]);
+      await query(
+        `insert into ledger_entries (id, customer_id, label_key, label_params, points) values ($1, $2, 'ledger.detail', $3, $4)`,
+        [
+          newId(),
+          customer.id,
+          JSON.stringify({ service: detail.id, amount: String(detail.price), mult: tier === "EXPRESS" ? "2" : "1" }),
+          pointsAwarded,
+        ],
+      );
     }
-    const publicId = await nextPublicId(tx, "T");
-    return tx.ticket.create({
-      data: {
+    const publicId = await nextPublicId(query, "T");
+    const rows = await query<Row>(
+      `insert into tickets (
+        id, public_id, kind, title_key, title_params, price_label, paid, location_key, location_params,
+        customer_id, customer_label, status
+      ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'NEW') returning *`,
+      [
+        newId(),
         publicId,
         kind,
         titleKey,
-        titleParams: JSON.stringify(titleParams),
+        JSON.stringify(titleParams),
         priceLabel,
         paid,
-        locationKey: location.locationKey,
-        locationParams: JSON.stringify(location.locationParams),
-        customerId: customer.id,
-        customerLabel: customerLabel(customer),
-        status: "NEW",
-      },
-      include: { assignee: true, customer: { select: { slug: true } } },
-    });
+        location.locationKey,
+        JSON.stringify(location.locationParams),
+        customer.id,
+        label,
+      ],
+    );
+    return rows[0];
   });
 
   const englishTitle = formatTicketTitle("en", titleKey, titleParams);
   const englishLocation = formatLocation("en", location.locationKey, location.locationParams);
   await logEvent({
     type: "ticket",
-    customerId: customer.id,
-    message: `Staff Alert [${ticket.publicId}]: ${englishTitle} at ${englishLocation}${paid ? ` (PAID ${priceLabel})` : ""}`,
-    payload: { publicId: ticket.publicId, kind },
+    customerId: String(customer.id),
+    message: `Staff Alert [${ticket.public_id}]: ${englishTitle} at ${englishLocation}${paid ? ` (PAID ${priceLabel})` : ""}`,
+    payload: { publicId: ticket.public_id, kind },
   });
 
-  return { customer: await getCustomer(slug), publicId: ticket.publicId, pointsAwarded };
+  return { customer: await getCustomer(slug), publicId: String(ticket.public_id), pointsAwarded };
 }
 
 export async function redeemReward(slug: string, rewardId: string) {
   const reward = rewardById(rewardId);
   if (!reward) throw new ApiError(400, "INVALID");
-  const existing = await prisma.customer.findUnique({ where: { slug } });
-  if (!existing) throw new ApiError(404, "NOT_FOUND");
-  if (!existing.enrolled) throw new ApiError(400, "ENROLL_REQUIRED");
+  const existing = await sql<Row>("select * from customers where slug = $1", [slug]);
+  if (!existing[0]) throw new ApiError(404, "NOT_FOUND");
+  if (existing[0].enrolled !== true) throw new ApiError(400, "ENROLL_REQUIRED");
 
   const voucherCode = code("RDM");
-  await prisma.$transaction(async (tx) => {
-    const current = await tx.customer.findUnique({ where: { id: existing.id } });
-    if (!current || current.points < reward.cost) {
-      throw new ApiError(400, "NEED_POINTS", { missing: reward.cost - (current?.points ?? 0) });
+  await withTransaction(async (query) => {
+    const current = await query<Row>("select points from customers where id = $1", [existing[0].id]);
+    const points = Number(current[0]?.points ?? 0);
+    if (!current[0] || points < reward.cost) {
+      throw new ApiError(400, "NEED_POINTS", { missing: reward.cost - points });
     }
-    const updated = await tx.customer.updateMany({
-      where: { id: existing.id, points: { gte: reward.cost } },
-      data: { points: { decrement: reward.cost } },
-    });
-    if (updated.count !== 1) throw new ApiError(400, "NEED_POINTS", { missing: reward.cost - current.points });
-    await tx.ledgerEntry.create({
-      data: {
-        customerId: existing.id,
-        labelKey: "ledger.redeem",
-        labelParams: JSON.stringify({ reward: reward.id }),
-        points: -reward.cost,
-      },
-    });
-    await tx.voucher.create({
-      data: { customerId: existing.id, titleKey: `reward.${reward.id}`, code: voucherCode },
-    });
+    const updated = await query<Row>(
+      `update customers set points = points - $2, updated_at = now() where id = $1 and points >= $2 returning id`,
+      [existing[0].id, reward.cost],
+    );
+    if (updated.length !== 1) throw new ApiError(400, "NEED_POINTS", { missing: reward.cost - points });
+    await query(`insert into ledger_entries (id, customer_id, label_key, label_params, points) values ($1, $2, 'ledger.redeem', $3, $4)`, [
+      newId(),
+      existing[0].id,
+      JSON.stringify({ reward: reward.id }),
+      -reward.cost,
+    ]);
+    await query(`insert into vouchers (id, customer_id, title_key, code) values ($1, $2, $3, $4)`, [
+      newId(),
+      existing[0].id,
+      `reward.${reward.id}`,
+      voucherCode,
+    ]);
   });
 
   await logEvent({
     type: "redeem",
-    customerId: existing.id,
+    customerId: String(existing[0].id),
     message: `Customer redeemed '${rewardNameEnglish(reward.id)}' (${reward.cost} pts) -> Voucher ${voucherCode}`,
     payload: { code: voucherCode, cost: reward.cost },
   });
