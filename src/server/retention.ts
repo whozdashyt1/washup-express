@@ -3,7 +3,7 @@ import type { CustomerDTO } from "@/lib/types";
 import { presentOffer, buildSaveOfferSpecs, offerConsumesAnnualTier, offerPausesMembership, type OfferSpec } from "@/lib/retention";
 import { newId, sql, withTransaction } from "./db";
 import { ApiError } from "./errors";
-import { customerLabel, getCustomer, logEvent, nextPublicId } from "./customers";
+import { customerLabel, getCustomer, logEvent, nextPublicId, ownedCustomer, storedPublicId } from "./customers";
 import { annualOffers, type Row } from "./serialize";
 
 type RetentionView = {
@@ -20,23 +20,23 @@ function parseOffers(json: string): OfferSpec[] {
   return Array.isArray(parsed) ? parsed : [];
 }
 
-async function loadSession(slug: string, sessionId: string) {
+async function loadSession(owner: string, persona: string, sessionId: string) {
   const rows = await sql<Row>(
-    `select s.*, c.slug as customer_slug
+    `select s.*, coalesce(c.persona, c.slug) as customer_slug
      from retention_sessions s
      join customers c on c.id = s.customer_id
-     where s.id = $1`,
-    [sessionId],
+     where s.id = $1 and c.owner_sub = $2 and c.persona = $3`,
+    [sessionId, owner, persona],
   );
   const session = rows[0];
-  if (!session || session.customer_slug !== slug) throw new ApiError(404, "NOT_FOUND");
+  if (!session || session.customer_slug !== persona) throw new ApiError(404, "NOT_FOUND");
   if (session.status !== "OPEN") throw new ApiError(400, "INVALID");
   return session;
 }
 
-export async function startRetention(slug: string, reason: SaveReason, now = new Date()) {
-  const customers = await sql<Row>("select * from customers where slug = $1", [slug]);
-  const customer = customers[0];
+export async function startRetention(owner: string, persona: string, reason: SaveReason, now = new Date()) {
+  const customer = await ownedCustomer(owner, persona);
+  const customers = customer ? [customer] : [];
   if (!customer) throw new ApiError(404, "NOT_FOUND");
   if (customer.tier !== "EXPRESS" || (customer.membership_status !== "ACTIVE" && customer.membership_status !== "PAUSED")) {
     throw new ApiError(400, "NOT_MEMBER");
@@ -64,13 +64,13 @@ export async function startRetention(slug: string, reason: SaveReason, now = new
     offerIndex: 0,
     reason,
     offers,
-    customer: await getCustomer(slug),
+    customer: await getCustomer(owner, persona),
   };
   return view;
 }
 
-export async function declineRetention(slug: string, sessionId: string) {
-  const session = await loadSession(slug, sessionId);
+export async function declineRetention(owner: string, persona: string, sessionId: string) {
+  const session = await loadSession(owner, persona, sessionId);
   const offers = parseOffers(String(session.offers_json));
   const nextIndex = Number(session.offer_index) + 1;
   const step: "offer" | "final" = nextIndex < offers.length ? "offer" : "final";
@@ -85,13 +85,13 @@ export async function declineRetention(slug: string, sessionId: string) {
     offerIndex: Number(updated[0].offer_index),
     reason: String(updated[0].reason),
     offers,
-    customer: await getCustomer(slug),
+    customer: await getCustomer(owner, persona),
   };
   return view;
 }
 
-export async function acceptRetention(slug: string, sessionId: string, newPlate?: string, now = new Date()) {
-  const session = await loadSession(slug, sessionId);
+export async function acceptRetention(owner: string, persona: string, sessionId: string, newPlate?: string, now = new Date()) {
+  const session = await loadSession(owner, persona, sessionId);
   if (session.step !== "offer") throw new ApiError(400, "INVALID");
   const offers = parseOffers(String(session.offers_json));
   const offer = offers[Number(session.offer_index)];
@@ -119,15 +119,15 @@ export async function acceptRetention(slug: string, sessionId: string, newPlate?
     );
     await query(`update retention_sessions set status = 'SAVED', step = 'saved', updated_at = now() where id = $1`, [session.id]);
     const fresh = (await query<Row>("select * from customers where id = $1", [session.customer_id]))[0];
-    const publicId = await nextPublicId(query, "S");
-    const rows = await query<Row>(
+    const publicId = await nextPublicId(query, owner, "S");
+    await query(
       `insert into tickets (
         id, public_id, kind, title_key, title_params, price_label, paid, location_key, location_params,
         customer_id, customer_label, status
-      ) values ($1, $2, 'save', 'ticket.save', $3, 'Saved', false, 'member', '{}', $4, $5, 'NEW') returning public_id`,
+      ) values ($1, $2, 'save', 'ticket.save', $3, 'Saved', false, 'member', '{}', $4, $5, 'NEW')`,
       [
         newId(),
-        publicId,
+        storedPublicId(owner, publicId),
         JSON.stringify({
           offerId: offer.id,
           kind: offer.kind,
@@ -139,48 +139,50 @@ export async function acceptRetention(slug: string, sessionId: string, newPlate?
         customerLabel({ name: String(fresh.name), tier: String(fresh.tier), plate: String(fresh.plate) }),
       ],
     );
-    return rows[0];
+    return publicId;
   });
 
   await logEvent({
     type: "retention",
+    owner,
     customerId: String(session.customer_id),
     message: `Retention Save SUCCESS: Member accepted '${english.title}' (reason: ${session.reason}).`,
-    payload: { offerId: offer.id, publicId: ticket.public_id },
+    payload: { offerId: offer.id, publicId: ticket },
   });
-  return { customer: await getCustomer(slug), publicId: String(ticket.public_id), offer };
+  return { customer: await getCustomer(owner, persona), publicId: ticket, offer };
 }
 
-export async function confirmCancellation(slug: string, sessionId: string) {
-  const session = await loadSession(slug, sessionId);
+export async function confirmCancellation(owner: string, persona: string, sessionId: string) {
+  const session = await loadSession(owner, persona, sessionId);
   if (session.step !== "final") throw new ApiError(400, "INVALID");
 
   const ticket = await withTransaction(async (query) => {
     await query(`update customers set membership_status = 'CANCELLED', updated_at = now() where id = $1`, [session.customer_id]);
     await query(`update retention_sessions set status = 'CANCELLED', step = 'cancelled', updated_at = now() where id = $1`, [session.id]);
     const fresh = (await query<Row>("select * from customers where id = $1", [session.customer_id]))[0];
-    const publicId = await nextPublicId(query, "C");
-    const rows = await query<Row>(
+    const publicId = await nextPublicId(query, owner, "C");
+    await query(
       `insert into tickets (
         id, public_id, kind, title_key, title_params, price_label, paid, location_key, location_params,
         customer_id, customer_label, status
-      ) values ($1, $2, 'cancel', 'ticket.cancel', $3, 'Action', false, 'portal', '{}', $4, $5, 'NEW') returning public_id`,
+      ) values ($1, $2, 'cancel', 'ticket.cancel', $3, 'Action', false, 'portal', '{}', $4, $5, 'NEW')`,
       [
         newId(),
-        publicId,
+        storedPublicId(owner, publicId),
         JSON.stringify({ reason: session.reason }),
         fresh.id,
         customerLabel({ name: String(fresh.name), tier: String(fresh.tier), plate: String(fresh.plate) }),
       ],
     );
-    return rows[0];
+    return publicId;
   });
 
   await logEvent({
     type: "cancel",
+    owner,
     customerId: String(session.customer_id),
     message: "Membership CANCELLED after declining all 3 save offers. Syncing cancellation to WashAssist.",
-    payload: { reason: session.reason, publicId: ticket.public_id },
+    payload: { reason: session.reason, publicId: ticket },
   });
-  return { customer: await getCustomer(slug), publicId: String(ticket.public_id) };
+  return { customer: await getCustomer(owner, persona), publicId: ticket };
 }

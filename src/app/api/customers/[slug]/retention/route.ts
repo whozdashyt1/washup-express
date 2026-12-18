@@ -21,9 +21,9 @@ export async function POST(request: Request, ctx: Ctx) {
   return handle(async () => {
     const { slug } = await ctx.params;
     const body = schema.parse(await readJson(request));
-    if (body.action === "start") return startRetention(slug, body.reason);
-    if (body.action === "decline") return declineRetention(slug, body.sessionId);
-    if (body.action === "accept") return acceptRetention(slug, body.sessionId, body.newPlate);
-    return confirmCancellation(slug, body.sessionId);
+    if (body.action === "start") return startRetention(identity.sub, slug, body.reason);
+    if (body.action === "decline") return declineRetention(identity.sub, slug, body.sessionId);
+    if (body.action === "accept") return acceptRetention(identity.sub, slug, body.sessionId, body.newPlate);
+    return confirmCancellation(identity.sub, slug, body.sessionId);
   });
 }

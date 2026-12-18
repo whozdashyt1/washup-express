@@ -28,6 +28,6 @@ export async function POST(request: Request, ctx: Ctx) {
   return handle(async () => {
     const { slug } = await ctx.params;
     const body = schema.parse(await readJson(request));
-    return placeOrder(slug, body);
+    return placeOrder(identity.sub, slug, body);
   });
 }

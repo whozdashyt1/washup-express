@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
-  return handle(async () => ({ customers: await listCustomers() }));
+  return handle(async () => ({ customers: await listCustomers(identity.sub) }));
 }

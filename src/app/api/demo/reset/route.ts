@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
-  return handle(() => seed());
+  return handle(() => seed(identity.sub));
 }

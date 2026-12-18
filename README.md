@@ -27,7 +27,7 @@ No API keys are required. Do not commit a database URL.
 
 ## Demo accounts
 
-The bar at the top switches the signed-in customer with no password. **Reset demo** restores points, tickets, and save-offer usage.
+The bar at the top switches among the three sample customers. **Reset demo** restores that viewer's points, tickets, and save-offer usage. Each signed-in person has their own copy, so one person's reset does not change anyone else's.
 
 | Button | Who | What to try |
 | --- | --- | --- |

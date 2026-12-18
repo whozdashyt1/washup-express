@@ -8,7 +8,12 @@ import {
   type TicketStatus,
   type Tier,
 } from "@/lib/constants";
-import type { CustomerDTO, CustomerSummary, TicketDTO, WashEventDTO } from "@/lib/types";
+import type { CustomerDTO, CustomerSummary, TicketDTO } from "@/lib/types";
+
+function visiblePublicId(owner: string, stored: string): string {
+  const prefix = owner ? `${owner}:` : "";
+  return prefix && stored.startsWith(prefix) ? stored.slice(prefix.length) : stored;
+}
 
 export type Row = Record<string, unknown>;
 
@@ -81,7 +86,7 @@ export function serializeTicket(row: Row): TicketDTO {
   const assigneeId = str(row, "staff_id") || str(row, "assignee_id");
   const assigneeName = str(row, "staff_name");
   return {
-    publicId: str(row, "public_id"),
+    publicId: visiblePublicId(str(row, "owner_sub"), str(row, "public_id")),
     kind: asKind(str(row, "kind")),
     titleKey: str(row, "title_key"),
     titleParams: parseJson(str(row, "title_params") || "{}"),
@@ -101,7 +106,7 @@ export function serializeTicket(row: Row): TicketDTO {
 export function serializeCustomer(customer: Row, ledger: Row[], vouchers: Row[], tickets: Row[], saves: Row[], now = new Date()): CustomerDTO {
   const today = houstonDate(now);
   return {
-    slug: str(customer, "slug"),
+    slug: str(customer, "persona") || str(customer, "slug"),
     name: str(customer, "name"),
     phone: str(customer, "phone"),
     plate: str(customer, "plate"),
@@ -137,7 +142,7 @@ export function serializeCustomer(customer: Row, ledger: Row[], vouchers: Row[],
       used: bool(voucher, "used"),
       createdAt: date(voucher, "created_at").toISOString(),
     })),
-    tickets: tickets.map((ticket) => serializeTicket({ ...ticket, customer_slug: str(customer, "slug") })),
+    tickets: tickets.map((ticket) => serializeTicket({ ...ticket, customer_slug: str(customer, "persona") || str(customer, "slug") })),
     annualOffers: annualOffers(saves, now),
   };
 }
@@ -145,7 +150,7 @@ export function serializeCustomer(customer: Row, ledger: Row[], vouchers: Row[],
 export function summarizeCustomer(customer: Row, saves: Row[], now = new Date()): CustomerSummary {
   const today = houstonDate(now);
   return {
-    slug: str(customer, "slug"),
+    slug: str(customer, "persona") || str(customer, "slug"),
     name: str(customer, "name"),
     phone: str(customer, "phone"),
     tier: asTier(str(customer, "tier")),

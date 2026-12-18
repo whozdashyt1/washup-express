@@ -21,7 +21,7 @@ export async function GET(request: Request, ctx: Ctx) {
   if (identity instanceof Response) return identity;
   return handle(async () => {
     const { slug } = await ctx.params;
-    return { customer: await getCustomer(slug) };
+    return { customer: await getCustomer(identity.sub, slug) };
   });
 }
 
@@ -31,6 +31,6 @@ export async function PATCH(request: Request, ctx: Ctx) {
   return handle(async () => {
     const { slug } = await ctx.params;
     const body = patchSchema.parse(await readJson(request));
-    return { customer: await updateProfile(slug, body) };
+    return { customer: await updateProfile(identity.sub, slug, body) };
   });
 }

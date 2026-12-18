@@ -12,7 +12,7 @@ export async function GET(request: Request, ctx: Ctx) {
   if (identity instanceof Response) return identity;
   return handle(async () => {
     const { slug } = await ctx.params;
-    const customer = await getCustomer(slug);
+    const customer = await getCustomer(identity.sub, slug);
     const total = customer.monthlyWashes * dollarsFromCents(customer.singleWashPriceCents);
     return {
       membership: {

@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if (identity instanceof Response) return identity;
   return handle(async () => {
     const url = new URL(request.url);
-    return listTickets({
+    return listTickets(identity.sub, {
       status: url.searchParams.get("status"),
       kind: url.searchParams.get("kind"),
       customerSlug: url.searchParams.get("customer"),

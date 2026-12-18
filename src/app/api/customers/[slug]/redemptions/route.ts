@@ -17,6 +17,6 @@ export async function POST(request: Request, ctx: Ctx) {
   return handle(async () => {
     const { slug } = await ctx.params;
     const body = schema.parse(await readJson(request));
-    return { customer: await redeemReward(slug, body.rewardId) };
+    return { customer: await redeemReward(identity.sub, slug, body.rewardId) };
   });
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { newId, sql } from "@/server/db";
-import { enrollCustomer, getCustomer } from "@/server/customers";
+import { enrollCustomer, getCustomer, listCustomers } from "@/server/customers";
 import { simulateReferral, simulateRenewal, simulateVisit } from "@/server/loyalty";
 import { placeOrder, redeemReward } from "@/server/orders";
 import { acceptRetention, confirmCancellation, declineRetention, startRetention } from "@/server/retention";
@@ -8,13 +8,15 @@ import { seed } from "@/server/seed";
 import { clearDoneTickets, listTickets, updateTicket } from "@/server/tickets";
 import { ApiError } from "@/server/errors";
 
+const OWNER = "user:test";
+
 beforeEach(async () => {
-  await seed();
+  await seed(OWNER);
 });
 
 describe("seeded wash club", () => {
   it("loads Sarah's Express account from the prototype", async () => {
-    const sarah = await getCustomer("express-sarah");
+    const sarah = await getCustomer(OWNER, "express-sarah");
     expect(sarah.points).toBe(1420);
     expect(sarah.plate).toBe("TX-WUP8405");
     expect(sarah.planPriceCents).toBe(3999);
@@ -30,12 +32,23 @@ describe("seeded wash club", () => {
     expect(sarah.tickets[0]?.publicId).toBe("T-104");
     expect(sarah.tickets[0]?.status).toBe("IN_PROGRESS");
   });
+
+  it("does not let one viewer read or reset another viewer's demo", async () => {
+    await enrollCustomer(OWNER, "guest-jordan", { phone: "832-555-0192", plate: "tx-new26" });
+    await seed("user:other");
+    const mine = await getCustomer(OWNER, "guest-jordan");
+    const theirs = await listCustomers("user:other");
+    expect(mine.plate).toBe("TX-NEW26");
+    expect(theirs.find((customer) => customer.slug === "guest-jordan")?.enrolled).toBe(false);
+    expect(theirs.find((customer) => customer.slug === "guest-jordan")?.plate).toBe("");
+    expect((await getCustomer(OWNER, "express-sarah")).points).toBe(1420);
+  });
 });
 
 describe("loyalty events", () => {
   it("refuses a tunnel visit until the guest enrolls, then pays the 1x rate", async () => {
-    await expect(simulateVisit({ customerSlug: "guest-jordan" })).rejects.toMatchObject({ code: "ENROLL_REQUIRED" });
-    const enrolled = await enrollCustomer("guest-jordan", {
+    await expect(simulateVisit({ owner: OWNER, customerSlug: "guest-jordan" })).rejects.toMatchObject({ code: "ENROLL_REQUIRED" });
+    const enrolled = await enrollCustomer(OWNER, "guest-jordan", {
       phone: "832-555-0192",
       plate: "tx-new26",
     });
@@ -44,16 +57,16 @@ describe("loyalty events", () => {
     expect(enrolled.plate).toBe("TX-NEW26");
     expect(enrolled.freeWashCode).toMatch(/^FREE-QS-\d{4}$/);
 
-    const visit = await simulateVisit({ customerSlug: "guest-jordan" });
+    const visit = await simulateVisit({ owner: OWNER, customerSlug: "guest-jordan" });
     expect(visit.pointsAwarded).toBe(200);
     expect(visit.customer.points).toBe(300);
     expect(visit.message).toBe("WashAssist POS sync: Non-member paid $20 -> +200 pts (1x rate).");
   });
 
   it("enforces the Express one-visit cap on the Houston day and resets the next morning", async () => {
-    const first = await simulateVisit({ customerSlug: "express-sarah", now: new Date("2026-06-15T03:30:00Z") });
-    const second = await simulateVisit({ customerSlug: "express-sarah", now: new Date("2026-06-15T04:30:00Z") });
-    const nextDay = await simulateVisit({ customerSlug: "express-sarah", now: new Date("2026-06-15T05:30:00Z") });
+    const first = await simulateVisit({ owner: OWNER, customerSlug: "express-sarah", now: new Date("2026-06-15T03:30:00Z") });
+    const second = await simulateVisit({ owner: OWNER, customerSlug: "express-sarah", now: new Date("2026-06-15T04:30:00Z") });
+    const nextDay = await simulateVisit({ owner: OWNER, customerSlug: "express-sarah", now: new Date("2026-06-15T05:30:00Z") });
     expect(first.pointsAwarded).toBe(25);
     expect(second.pointsAwarded).toBe(0);
     expect(second.message).toContain("0 pts");
@@ -63,27 +76,27 @@ describe("loyalty events", () => {
   });
 
   it("awards the monthly Express bonus and skips everyone else", async () => {
-    await expect(simulateRenewal({ customerSlug: "rewards-alex" })).rejects.toBeInstanceOf(ApiError);
+    await expect(simulateRenewal({ owner: OWNER, customerSlug: "rewards-alex" })).rejects.toBeInstanceOf(ApiError);
     const skipped = await sql<{ message: string }>("select message from wash_assist_events where message like $1", ["%Monthly renewal skipped%"]);
     expect(skipped.length).toBeGreaterThan(0);
-    const renewal = await simulateRenewal({ customerSlug: "express-sarah" });
+    const renewal = await simulateRenewal({ owner: OWNER, customerSlug: "express-sarah" });
     expect(renewal.pointsAwarded).toBe(400);
     expect(renewal.message).toBe("WashAssist Billing Webhook: $39.99 paid -> +400 Express Loyalty points.");
-    const referral = await simulateReferral({ plate: "TX-WUP8405", source: "webhook" });
+    const referral = await simulateReferral({ owner: OWNER, plate: "TX-WUP8405", source: "webhook" });
     expect(referral.pointsAwarded).toBe(500);
   });
 
   it("redeems a reward only when the balance covers it", async () => {
-    const redeemed = await redeemReward("rewards-alex", "fragrance");
+    const redeemed = await redeemReward(OWNER, "rewards-alex", "fragrance");
     expect(redeemed.points).toBe(190);
     expect(redeemed.vouchers[0]?.code).toMatch(/^RDM-\d{4}$/);
-    await expect(redeemReward("rewards-alex", "ultimate")).rejects.toMatchObject({ code: "NEED_POINTS" });
+    await expect(redeemReward(OWNER, "rewards-alex", "ultimate")).rejects.toMatchObject({ code: "NEED_POINTS" });
   });
 });
 
 describe("orders and dispatch", () => {
   it("creates a paid detail ticket and a bay supply ticket", async () => {
-    const detail = await placeOrder("express-sarah", {
+    const detail = await placeOrder(OWNER, "express-sarah", {
       type: "detail",
       serviceId: "rims",
       isParked: true,
@@ -91,19 +104,19 @@ describe("orders and dispatch", () => {
     });
     expect(detail.pointsAwarded).toBe(300);
     expect(detail.customer.points).toBe(1720);
-    const supply = await placeOrder("express-sarah", {
+    const supply = await placeOrder(OWNER, "express-sarah", {
       type: "supply",
       supplyId: "fragrance",
       isParked: true,
       selectedBay: 4,
       fragranceScent: "Cherry Scent",
     });
-    const queue = await listTickets({ kind: "supply" });
+    const queue = await listTickets(OWNER, { kind: "supply" });
     const ticket = queue.tickets.find((item) => item.publicId === supply.publicId);
     expect(ticket?.locationParams.bay).toBe("4");
     expect(ticket?.titleParams.scent).toBe("Cherry Scent");
     await expect(
-      placeOrder("express-sarah", {
+      placeOrder(OWNER, "express-sarah", {
         type: "detail",
         serviceId: "carpet",
         isParked: false,
@@ -115,7 +128,7 @@ describe("orders and dispatch", () => {
   });
 
   it("moves a ticket New -> In Progress -> Done and archives it", async () => {
-    const created = await placeOrder("rewards-alex", {
+    const created = await placeOrder(OWNER, "rewards-alex", {
       type: "alert",
       issue: "vacuum",
       isParked: true,
@@ -124,57 +137,57 @@ describe("orders and dispatch", () => {
     const staff = await sql<{ id: string; name: string }>("select id, name from staff_members where name = $1", ["Carlos"]);
     const carlos = staff[0];
     expect(carlos).toBeTruthy();
-    await expect(updateTicket(created.publicId, { status: "DONE" })).rejects.toMatchObject({ code: "INVALID_TRANSITION" });
-    const claimed = await updateTicket(created.publicId, { status: "IN_PROGRESS", assigneeId: carlos.id });
+    await expect(updateTicket(OWNER, created.publicId, { status: "DONE" })).rejects.toMatchObject({ code: "INVALID_TRANSITION" });
+    const claimed = await updateTicket(OWNER, created.publicId, { status: "IN_PROGRESS", assigneeId: carlos.id });
     expect(claimed.status).toBe("IN_PROGRESS");
     expect(claimed.assignee?.name).toBe("Carlos");
-    const done = await updateTicket(created.publicId, { status: "DONE" });
+    const done = await updateTicket(OWNER, created.publicId, { status: "DONE" });
     expect(done.status).toBe("DONE");
-    await clearDoneTickets();
-    const queue = await listTickets({});
+    await clearDoneTickets(OWNER);
+    const queue = await listTickets(OWNER, {});
     expect(queue.tickets.some((ticket) => ticket.publicId === created.publicId)).toBe(false);
-    const stored = await sql<{ archived: boolean }>("select archived from tickets where public_id = $1", [created.publicId]);
+    const stored = await sql<{ archived: boolean }>("select archived from tickets where public_id = $1", [`${OWNER}:${created.publicId}`]);
     expect(stored[0]?.archived).toBe(true);
   });
 });
 
 describe("save offer ladder", () => {
   it("cancels only after three declines and alerts staff plus WashAssist", async () => {
-    let session = await startRetention("express-sarah", "price");
+    let session = await startRetention(OWNER, "express-sarah", "price");
     expect(session.offers).toHaveLength(3);
-    session = await declineRetention("express-sarah", session.sessionId);
-    session = await declineRetention("express-sarah", session.sessionId);
-    session = await declineRetention("express-sarah", session.sessionId);
+    session = await declineRetention(OWNER, "express-sarah", session.sessionId);
+    session = await declineRetention(OWNER, "express-sarah", session.sessionId);
+    session = await declineRetention(OWNER, "express-sarah", session.sessionId);
     expect(session.step).toBe("final");
-    const result = await confirmCancellation("express-sarah", session.sessionId);
+    const result = await confirmCancellation(OWNER, "express-sarah", session.sessionId);
     expect(result.customer.membershipStatus).toBe("CANCELLED");
-    const ticket = await sql<{ kind: string }>("select kind from tickets where public_id = $1", [result.publicId]);
+    const ticket = await sql<{ kind: string }>("select kind from tickets where public_id = $1", [`${OWNER}:${result.publicId}`]);
     expect(ticket[0]?.kind).toBe("cancel");
     const event = await sql<{ message: string }>("select message from wash_assist_events where type = 'cancel' limit 1");
     expect(event[0]?.message).toBe("Membership CANCELLED after declining all 3 save offers. Syncing cancellation to WashAssist.");
-    await expect(startRetention("express-sarah", "price")).rejects.toMatchObject({ code: "NOT_MEMBER" });
+    await expect(startRetention(OWNER, "express-sarah", "price")).rejects.toMatchObject({ code: "NOT_MEMBER" });
   });
 
   it("accepts the pause offer and respects a used 50% discount", async () => {
-    const pause = await startRetention("express-sarah", "unused");
+    const pause = await startRetention(OWNER, "express-sarah", "unused");
     expect(pause.offers[0].id).toBe("pause");
-    const saved = await acceptRetention("express-sarah", pause.sessionId);
+    const saved = await acceptRetention(OWNER, "express-sarah", pause.sessionId);
     expect(saved.customer.membershipStatus).toBe("PAUSED");
     expect(saved.customer.annualOffers["50"].used).toBe(false);
-    const price = await startRetention("express-sarah", "price");
-    const accepted = await acceptRetention("express-sarah", price.sessionId);
+    const price = await startRetention(OWNER, "express-sarah", "price");
+    const accepted = await acceptRetention(OWNER, "express-sarah", price.sessionId);
     expect(accepted.customer.annualOffers["50"].used).toBe(true);
-    const again = await startRetention("express-sarah", "price");
+    const again = await startRetention(OWNER, "express-sarah", "price");
     expect(again.offers[0].id).toBe("alt_50");
   });
 
   it("offers 50% again after 365 days", async () => {
-    const sarah = await sql<{ id: string }>("select id from customers where slug = 'express-sarah'");
+    const sarah = await sql<{ id: string }>("select id from customers where owner_sub = $1 and persona = 'express-sarah'", [OWNER]);
     await sql(
       "insert into annual_save_usages (id, customer_id, tier_key, used_at) values ($1, $2, '50', $3)",
       [newId(), sarah[0].id, new Date(Date.now() - 400 * 24 * 60 * 60 * 1000)],
     );
-    const session = await startRetention("express-sarah", "price");
+    const session = await startRetention(OWNER, "express-sarah", "price");
     expect(session.offers[0].id).toBe("off_50");
   });
 });

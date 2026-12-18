@@ -9,24 +9,28 @@ import {
 } from "@/lib/constants";
 import { newId, sql } from "./db";
 import { ApiError } from "./errors";
-import { getCustomer, logEvent } from "./customers";
+import { getCustomer, logEvent, ownedCustomer } from "./customers";
 import type { Row } from "./serialize";
 
-async function requireBySlugOrPlate(input: { customerSlug?: string; plate?: string }) {
+async function requireBySlugOrPlate(input: { owner: string; customerSlug?: string; plate?: string }) {
   if (input.customerSlug) {
-    const customer = await sql<Row>("select * from customers where slug = $1", [input.customerSlug]);
-    if (!customer[0]) throw new ApiError(404, "NOT_FOUND");
-    return customer[0];
+    const customer = await ownedCustomer(input.owner, input.customerSlug);
+    if (!customer) throw new ApiError(404, "NOT_FOUND");
+    return customer;
   }
   if (input.plate) {
-    const customer = await sql<Row>("select * from customers where plate = $1 limit 1", [input.plate.trim().toUpperCase()]);
+    await ownedCustomer(input.owner, "express-sarah");
+    const customer = await sql<Row>("select * from customers where owner_sub = $1 and plate = $2 limit 1", [
+      input.owner,
+      input.plate.trim().toUpperCase(),
+    ]);
     if (!customer[0]) throw new ApiError(404, "NOT_FOUND");
     return customer[0];
   }
   throw new ApiError(400, "INVALID");
 }
 
-export async function simulateVisit(input: { customerSlug?: string; plate?: string; now?: Date; source?: string }) {
+export async function simulateVisit(input: { owner: string; customerSlug?: string; plate?: string; now?: Date; source?: string }) {
   const now = input.now ?? new Date();
   const customer = await requireBySlugOrPlate(input);
   if (customer.enrolled !== true) throw new ApiError(400, "ENROLL_REQUIRED");
@@ -71,18 +75,20 @@ export async function simulateVisit(input: { customerSlug?: string; plate?: stri
 
   await logEvent({
     type: "visit",
+    owner: input.owner,
     customerId: String(customer.id),
     message,
     payload: { source: input.source ?? "simulation", pointsAwarded },
   });
-  return { message, pointsAwarded, customer: await getCustomer(String(customer.slug)) };
+  return { message, pointsAwarded, customer: await getCustomer(input.owner, String(customer.persona || customer.slug)) };
 }
 
-export async function simulateRenewal(input: { customerSlug?: string; plate?: string; source?: string }) {
+export async function simulateRenewal(input: { owner: string; customerSlug?: string; plate?: string; source?: string }) {
   const customer = await requireBySlugOrPlate(input);
   if (customer.tier !== "EXPRESS") {
     await logEvent({
       type: "renewal",
+      owner: input.owner,
       customerId: String(customer.id),
       message: "Monthly renewal skipped: customer is not on an Unlimited Membership.",
       payload: { source: input.source ?? "simulation" },
@@ -100,14 +106,15 @@ export async function simulateRenewal(input: { customerSlug?: string; plate?: st
   const message = `WashAssist Billing Webhook: $${price} paid -> +400 Express Loyalty points.`;
   await logEvent({
     type: "renewal",
+    owner: input.owner,
     customerId: String(customer.id),
     message,
     payload: { source: input.source ?? "simulation", points: EXPRESS_RENEWAL_POINTS },
   });
-  return { message, pointsAwarded: EXPRESS_RENEWAL_POINTS, customer: await getCustomer(String(customer.slug)) };
+  return { message, pointsAwarded: EXPRESS_RENEWAL_POINTS, customer: await getCustomer(input.owner, String(customer.persona || customer.slug)) };
 }
 
-export async function simulateReferral(input: { customerSlug?: string; plate?: string; source?: string }) {
+export async function simulateReferral(input: { owner: string; customerSlug?: string; plate?: string; source?: string }) {
   const customer = await requireBySlugOrPlate(input);
   if (customer.enrolled !== true) throw new ApiError(400, "ENROLL_FOR_REFERRAL");
   const tier = customer.tier === "EXPRESS" ? "EXPRESS" : "REWARDS";
@@ -123,22 +130,23 @@ export async function simulateReferral(input: { customerSlug?: string; plate?: s
   const message = `Referral verified (friend washed) -> +${bonus} pts awarded.`;
   await logEvent({
     type: "referral",
+    owner: input.owner,
     customerId: String(customer.id),
     message,
     payload: { source: input.source ?? "simulation", points: bonus },
   });
-  return { message, pointsAwarded: bonus, customer: await getCustomer(String(customer.slug)) };
+  return { message, pointsAwarded: bonus, customer: await getCustomer(input.owner, String(customer.persona || customer.slug)) };
 }
 
-export async function recordSync(input: { customerSlug?: string; plate?: string; message?: string; source?: string }) {
+export async function recordSync(input: { owner: string; customerSlug?: string; plate?: string; message?: string; source?: string }) {
   let customerId: string | null = null;
-  let slug: string | null = null;
+  let persona: string | null = null;
   if (input.customerSlug || input.plate) {
     const customer = await requireBySlugOrPlate(input);
     customerId = String(customer.id);
-    slug = String(customer.slug);
+    persona = String(customer.persona || customer.slug);
   }
   const message = input.message?.trim() || "WashAssist webhook sync received.";
-  await logEvent({ type: "sync", customerId, message, payload: { source: input.source ?? "webhook" } });
-  return { message, customer: slug ? await getCustomer(slug) : null };
+  await logEvent({ type: "sync", owner: input.owner, customerId, message, payload: { source: input.source ?? "webhook" } });
+  return { message, customer: persona ? await getCustomer(input.owner, persona) : null };
 }

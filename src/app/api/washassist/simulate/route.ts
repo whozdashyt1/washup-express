@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (identity instanceof Response) return identity;
   return handle(async () => {
     const body = schema.parse(await readJson(request));
-    const input = { customerSlug: body.customerSlug, source: "simulation" };
+    const input = { owner: identity.sub, customerSlug: body.customerSlug, source: "simulation" };
     if (body.type === "visit") return simulateVisit(input);
     if (body.type === "renewal") return simulateRenewal(input);
     return simulateReferral(input);

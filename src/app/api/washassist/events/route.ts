@@ -9,6 +9,6 @@ export async function GET(request: Request) {
   if (identity instanceof Response) return identity;
   return handle(async () => {
     const limit = Number(new URL(request.url).searchParams.get("limit") || "30");
-    return { events: await listEvents(Number.isFinite(limit) ? limit : 30) };
+    return { events: await listEvents(identity.sub, Number.isFinite(limit) ? limit : 30) };
   });
 }

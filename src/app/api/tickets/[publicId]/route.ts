@@ -18,6 +18,6 @@ export async function PATCH(request: Request, ctx: Ctx) {
   return handle(async () => {
     const { publicId } = await ctx.params;
     const body = schema.parse(await readJson(request));
-    return { ticket: await updateTicket(publicId, body) };
+    return { ticket: await updateTicket(identity.sub, publicId, body) };
   });
 }

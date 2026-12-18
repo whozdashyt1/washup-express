@@ -18,6 +18,6 @@ export async function POST(request: Request, ctx: Ctx) {
   return handle(async () => {
     const { slug } = await ctx.params;
     const body = schema.parse(await readJson(request));
-    return { customer: await enrollCustomer(slug, body) };
+    return { customer: await enrollCustomer(identity.sub, slug, body) };
   });
 }

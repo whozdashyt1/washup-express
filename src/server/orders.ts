@@ -2,7 +2,7 @@ import { detailById, pointsForSpend, rewardById, type AlertId, type DetailId, ty
 import { formatLocation, formatTicketTitle } from "@/lib/copy";
 import { newId, sql, withTransaction } from "./db";
 import { ApiError } from "./errors";
-import { code, customerLabel, getCustomer, logEvent, nextPublicId } from "./customers";
+import { code, customerLabel, getCustomer, logEvent, nextPublicId, ownedCustomer, storedPublicId } from "./customers";
 import type { Row } from "./serialize";
 
 type Profile = {
@@ -18,8 +18,9 @@ function text(row: Row, key: string): string {
   return value == null ? "" : String(value);
 }
 
-async function applyProfile(slug: string, profile: Profile) {
-  const existing = await sql<Row>("select * from customers where slug = $1", [slug]);
+async function applyProfile(owner: string, persona: string, profile: Profile) {
+  const existingRow = await ownedCustomer(owner, persona);
+  const existing = existingRow ? [existingRow] : [];
   if (!existing[0]) throw new ApiError(404, "NOT_FOUND");
   const row = existing[0];
   const vehicleMake = profile.vehicleMake !== undefined ? profile.vehicleMake.trim() : text(row, "vehicle_make");
@@ -43,13 +44,14 @@ function locationOf(customer: Row): { locationKey: string; locationParams: Recor
 }
 
 export async function placeOrder(
-  slug: string,
+  owner: string,
+  persona: string,
   order:
     | ({ type: "supply"; supplyId: SupplyId } & Profile)
     | ({ type: "alert"; issue: AlertId } & Profile)
     | ({ type: "detail"; serviceId: DetailId } & Profile),
 ) {
-  const customer = await applyProfile(slug, order);
+  const customer = await applyProfile(owner, persona, order);
   if (order.type === "detail" && customer.is_parked !== true) {
     if (!text(customer, "vehicle_make").trim() || !text(customer, "vehicle_color").trim()) {
       throw new ApiError(400, "NEED_VEHICLE");
@@ -87,6 +89,7 @@ export async function placeOrder(
   }
 
   const label = customerLabel({ name: text(customer, "name"), tier, plate: text(customer, "plate") });
+  let visibleId = "";
   const ticket = await withTransaction(async (query) => {
     if (pointsAwarded > 0 && order.type === "detail") {
       const detail = detailById(order.serviceId)!;
@@ -101,7 +104,8 @@ export async function placeOrder(
         ],
       );
     }
-    const publicId = await nextPublicId(query, "T");
+    const publicId = await nextPublicId(query, owner, "T");
+    visibleId = publicId;
     const rows = await query<Row>(
       `insert into tickets (
         id, public_id, kind, title_key, title_params, price_label, paid, location_key, location_params,
@@ -109,7 +113,7 @@ export async function placeOrder(
       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'NEW') returning *`,
       [
         newId(),
-        publicId,
+        storedPublicId(owner, publicId),
         kind,
         titleKey,
         JSON.stringify(titleParams),
@@ -128,18 +132,20 @@ export async function placeOrder(
   const englishLocation = formatLocation("en", location.locationKey, location.locationParams);
   await logEvent({
     type: "ticket",
+    owner,
     customerId: String(customer.id),
-    message: `Staff Alert [${ticket.public_id}]: ${englishTitle} at ${englishLocation}${paid ? ` (PAID ${priceLabel})` : ""}`,
-    payload: { publicId: ticket.public_id, kind },
+    message: `Staff Alert [${visibleId}]: ${englishTitle} at ${englishLocation}${paid ? ` (PAID ${priceLabel})` : ""}`,
+    payload: { publicId: visibleId, kind },
   });
 
-  return { customer: await getCustomer(slug), publicId: String(ticket.public_id), pointsAwarded };
+  return { customer: await getCustomer(owner, persona), publicId: visibleId, pointsAwarded };
 }
 
-export async function redeemReward(slug: string, rewardId: string) {
+export async function redeemReward(owner: string, persona: string, rewardId: string) {
   const reward = rewardById(rewardId);
   if (!reward) throw new ApiError(400, "INVALID");
-  const existing = await sql<Row>("select * from customers where slug = $1", [slug]);
+  const existingRow = await ownedCustomer(owner, persona);
+  const existing = existingRow ? [existingRow] : [];
   if (!existing[0]) throw new ApiError(404, "NOT_FOUND");
   if (existing[0].enrolled !== true) throw new ApiError(400, "ENROLL_REQUIRED");
 
@@ -171,11 +177,12 @@ export async function redeemReward(slug: string, rewardId: string) {
 
   await logEvent({
     type: "redeem",
+    owner,
     customerId: String(existing[0].id),
     message: `Customer redeemed '${rewardNameEnglish(reward.id)}' (${reward.cost} pts) -> Voucher ${voucherCode}`,
     payload: { code: voucherCode, cost: reward.cost },
   });
-  return getCustomer(slug);
+  return getCustomer(owner, persona);
 }
 
 function rewardNameEnglish(id: string): string {
