@@ -160,8 +160,17 @@ export function StaffConsole() {
       await api("/api/staff/unlock", { method: "POST", body: JSON.stringify({ code: boothCode }) });
       setUnlocked(true);
       setBoothCode("");
-    } catch {
-      setError(lang === "es" ? "Ese código del puesto no coincide." : "That booth code does not match.");
+    } catch (reason) {
+      const code = reason instanceof RequestError ? reason.code : "";
+      setError(
+        code === "TOO_MANY_ATTEMPTS"
+          ? lang === "es"
+            ? "Demasiados intentos. Espera unos minutos."
+            : "Too many attempts. Wait a few minutes and try again."
+          : lang === "es"
+            ? "Ese código del puesto no coincide."
+            : "That booth code does not match.",
+      );
     } finally {
       setBusyId(null);
     }
@@ -192,7 +201,18 @@ export function StaffConsole() {
                     setShift(data.shift);
                     setPin("");
                   })
-                  .catch(() => setError(lang === "es" ? "Ese código personal no coincide." : "That personal code does not match."))
+                  .catch((reason: unknown) => {
+                    const code = reason instanceof RequestError ? reason.code : "";
+                    setError(
+                      code === "TOO_MANY_ATTEMPTS"
+                        ? lang === "es"
+                          ? "Demasiados intentos. Espera unos minutos."
+                          : "Too many attempts. Wait a few minutes and try again."
+                        : lang === "es"
+                          ? "Ese código personal no coincide."
+                          : "That personal code does not match.",
+                    );
+                  })
                   .finally(() => setBusyId(null));
               }}
             >

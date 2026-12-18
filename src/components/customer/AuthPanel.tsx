@@ -39,6 +39,7 @@ export function AuthPanel({
       const code = reason instanceof Error ? reason.message : "";
       if (code === "ALREADY_ENROLLED") setError(es ? "Ese teléfono o correo ya tiene una cuenta. Entra en su lugar." : "That phone or email already has an account. Sign in instead.");
       else if (code === "AUTH_FAILED") setError(es ? "Ese teléfono, correo o contraseña no coincide." : "That phone, email, or password does not match.");
+      else if (code === "TOO_MANY_ATTEMPTS") setError(es ? "Demasiados intentos. Espera unos minutos." : "Too many attempts. Wait a few minutes and try again.");
       else if (code === "NEED_PASSWORD") setError(es ? "Usa una contraseña de al menos 8 caracteres." : "Use a password of at least 8 characters.");
       else if (code === "NEED_CONTACT" || code === "NEED_NAME") setError(es ? "Escribe tu nombre y un teléfono o correo." : "Enter your name and a phone number or email.");
       else setError(t(lang, "errGeneric"));
