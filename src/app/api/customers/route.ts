@@ -1,8 +1,11 @@
+import { requireIdentity } from "../../../../cursor/identity";
 import { listCustomers } from "@/server/customers";
 import { handle } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export async function GET(request: Request) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
   return handle(async () => ({ customers: await listCustomers() }));
 }

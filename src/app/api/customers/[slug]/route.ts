@@ -1,3 +1,4 @@
+import { requireIdentity } from "../../../../../cursor/identity";
 import { z } from "zod";
 import { SCENTS } from "@/lib/constants";
 import { getCustomer, updateProfile } from "@/server/customers";
@@ -15,14 +16,18 @@ const patchSchema = z.object({
 
 type Ctx = { params: Promise<{ slug: string }> };
 
-export function GET(_request: Request, ctx: Ctx) {
+export async function GET(request: Request, ctx: Ctx) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
   return handle(async () => {
     const { slug } = await ctx.params;
     return { customer: await getCustomer(slug) };
   });
 }
 
-export function PATCH(request: Request, ctx: Ctx) {
+export async function PATCH(request: Request, ctx: Ctx) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
   return handle(async () => {
     const { slug } = await ctx.params;
     const body = patchSchema.parse(await readJson(request));

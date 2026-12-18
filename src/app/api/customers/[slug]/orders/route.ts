@@ -1,3 +1,4 @@
+import { requireIdentity } from "../../../../../../cursor/identity";
 import { z } from "zod";
 import { ALERTS, DETAILS, SCENTS, SUPPLIES } from "@/lib/constants";
 import { placeOrder } from "@/server/orders";
@@ -21,7 +22,9 @@ const schema = z.discriminatedUnion("type", [
 
 type Ctx = { params: Promise<{ slug: string }> };
 
-export function POST(request: Request, ctx: Ctx) {
+export async function POST(request: Request, ctx: Ctx) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
   return handle(async () => {
     const { slug } = await ctx.params;
     const body = schema.parse(await readJson(request));
