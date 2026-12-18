@@ -33,15 +33,26 @@ export function StaffConsole() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [boothCode, setBoothCode] = useState("");
 
   useEffect(() => {
-    api<{ staff: StaffDTO[] }>("/api/staff")
-      .then((data) => setStaff(data.staff))
-      .catch(() => undefined);
+    api("/api/staff/session")
+      .then(() => setUnlocked(true))
+      .catch(() => setUnlocked(false))
+      .finally(() => setChecked(true));
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!unlocked) return;
+    api<{ staff: StaffDTO[] }>("/api/staff")
+      .then((data) => setStaff(data.staff))
+      .catch(() => undefined);
+  }, [unlocked]);
+
+  useEffect(() => {
+    if (!ready || !unlocked) return;
     let stop = false;
     const load = async () => {
       try {
@@ -67,7 +78,7 @@ export function StaffConsole() {
       stop = true;
       clearInterval(timer);
     };
-  }, [ready, status, kind, lang]);
+  }, [ready, status, kind, lang, unlocked]);
 
   const carlosId = staff.find((member) => member.name === "Carlos")?.id ?? staff[0]?.id ?? "";
   const rule = t(lang, "ruleExpress");
@@ -133,9 +144,40 @@ export function StaffConsole() {
     return choices[ticket.publicId] ?? ticket.assignee?.id ?? carlosId;
   }
 
+  async function unlockBooth() {
+    setBusyId("booth");
+    setError("");
+    try {
+      await api("/api/staff/unlock", { method: "POST", body: JSON.stringify({ code: boothCode }) });
+      setUnlocked(true);
+      setBoothCode("");
+    } catch {
+      setError(lang === "es" ? "Ese código del puesto no coincide." : "That booth code does not match.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="min-h-dvh" data-testid="staff-console">
       <SiteHeader lang={lang} onLang={setLang} />
+      {!checked || !unlocked ? (
+        <main className="mx-auto max-w-md px-3 py-8">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h1 className="text-base font-extrabold">{lang === "es" ? "Puesto WashUp" : "WashUp booth"}</h1>
+            <p className="mt-1 text-xs text-slate-500">
+              {lang === "es"
+                ? "Escribe el código del puesto para ver pedidos y probar WashAssist."
+                : "Enter the booth code to see orders and run WashAssist tests."}
+            </p>
+            {error ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{error}</p> : null}
+            <input className="field mt-3" type="password" autoComplete="current-password" value={boothCode} onChange={(event) => setBoothCode(event.target.value)} data-testid="booth-code" />
+            <button type="button" className="btn-blue mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.length < 1} onClick={unlockBooth} data-testid="booth-unlock">
+              {lang === "es" ? "Abrir puesto" : "Open booth"}
+            </button>
+          </div>
+        </main>
+      ) : (
       <main className="mx-auto grid max-w-6xl gap-4 px-3 py-4 lg:grid-cols-5 sm:px-5">
         <section className="space-y-3 lg:col-span-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -306,6 +348,7 @@ export function StaffConsole() {
           </div>
         </aside>
       </main>
+      )}
     </div>
   );
 }

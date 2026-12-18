@@ -1,8 +1,8 @@
 import { listStaff } from "@/server/tickets";
-import { withViewer } from "@/server/http";
+import { withStaff } from "@/server/staffAuth";
 
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  return withViewer(request, async () => ({ staff: await listStaff() }));
+  return withStaff(request, async () => ({ staff: await listStaff() }));
 }

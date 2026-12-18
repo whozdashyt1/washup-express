@@ -27,9 +27,9 @@ No API keys are required. Do not commit a database URL.
 
 ## Accounts
 
-The customer app starts with sign up and sign in. A visitor enters a name plus a phone number or email, and an optional license plate, then chooses WashUp Rewards or an Express Loyalty plan. Rewards starts with +100 points and a Free Quick Splash code. Express plans start as an active membership. The session cookie keeps them signed in across reloads. Their points, tickets, and membership live in Postgres.
+The customer app starts with sign up and sign in. A visitor enters a name, a password of at least 8 characters, a phone number or email, and an optional license plate, then chooses WashUp Rewards or an Express Loyalty plan. Rewards starts with +100 points and a Free Quick Splash code. Express plans start as an active membership. Signing back in needs the same phone or email and that password. The session cookie keeps them signed in across reloads. Their points, tickets, and membership live in Postgres.
 
-Staff at `/staff` sees those real orders: supplies, bay alerts, paid details, retention saves, and cancellations. WashAssist visit, renewal, and referral checks stay on the staff page and look the member up by plate. **Start fresh** archives open tickets without deleting accounts. Seeded sample rows from the original prototype stay out of this queue.
+Staff at `/staff` enter the booth code before they see orders. That page then shows supplies, bay alerts, paid details, retention saves, and cancellations. WashAssist visit, renewal, and referral checks stay on the staff page and look the member up by plate. **Start fresh** archives open tickets without deleting accounts. Seeded sample rows from the original prototype stay out of this queue. The booth code is `WASHUP_BOOTH_TOKEN`. Copy it from [App Secrets](https://cursor.com/dashboard/apps/security/secrets).
 
 The customer app is a phone layout on a desktop and full-bleed on a phone. EN/ES switches the customer experience, including the save-offer ladder. Add it to a home screen from the browser install prompt (manifest, icons, and a small service worker are included).
 
@@ -49,7 +49,7 @@ All routes are JSON and uncached. Useful ones:
 | --- | --- | --- |
 | GET | `/api/health` | Process check and site address |
 | POST | `/api/auth/signup` | Create an account and start a session |
-| POST | `/api/auth/signin` | Sign back in with phone or email |
+| POST | `/api/auth/signin` | Sign back in with phone or email and password |
 | POST | `/api/auth/signout` | End the session |
 | GET/PATCH | `/api/me` | The signed-in profile, points, ledger, vouchers, and tickets |
 | POST | `/api/me/orders` | Supply, bay alert, or paid detail |
@@ -59,7 +59,8 @@ All routes are JSON and uncached. Useful ones:
 | PATCH | `/api/tickets/:publicId` | `{ "status": "IN_PROGRESS", "assigneeId": "..." }` |
 | POST | `/api/tickets/clear-done` | Archive finished tickets |
 | POST | `/api/tickets/start-fresh` | Archive every open ticket |
-| GET | `/api/staff` | Associates |
+| POST | `/api/staff/unlock` | Open the booth with the staff code |
+| GET | `/api/staff` | Associates, after the booth is open |
 | GET | `/api/washassist/events` | Activity log |
 | POST | `/api/washassist/webhook` | WashAssist hook, looked up by plate |
 

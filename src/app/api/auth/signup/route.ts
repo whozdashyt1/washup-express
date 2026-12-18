@@ -10,6 +10,7 @@ const schema = z.object({
   email: z.string().max(120).optional().default(""),
   plate: z.string().max(12).optional().default(""),
   planId: z.string().min(1),
+  password: z.string().min(8).max(128),
 });
 
 export async function POST(request: Request) {

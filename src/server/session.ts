@@ -3,6 +3,7 @@ import { PLANS, SIGNUP_BONUS_POINTS } from "@/lib/constants";
 import { newId, sql } from "./db";
 import { ApiError } from "./errors";
 import { code, getCustomer } from "./customers";
+import { hashPassword, verifyPassword } from "./password";
 import type { Row } from "./serialize";
 
 const COOKIE = "washup_session";
@@ -72,12 +73,15 @@ export async function signup(input: {
   email: string;
   plate: string;
   planId: string;
+  password: string;
 }) {
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   const phone = digits(input.phone);
   const plate = input.plate.trim().toUpperCase();
+  const password = input.password;
   if (name.length < 2) throw new ApiError(400, "NEED_NAME");
+  if (password.length < 8) throw new ApiError(400, "NEED_PASSWORD");
   if (phone.length < 7 && !email.includes("@")) throw new ApiError(400, "NEED_CONTACT");
   if (phone.length >= 7) {
     const taken = await sql<Row>("select id from customers where is_sample = false and phone = $1", [phone]);
@@ -95,16 +99,17 @@ export async function signup(input: {
   const planName = express ? (express.id === "ultimate" ? "Ultimate WashUp" : express.id === "deluxe" ? "Deluxe Detail" : express.id === "shine" ? "Shine & Go" : "Quick Splash") : "";
   const freeWashCode = rewards ? code("FREE-QS") : null;
   const referral = `WUP-${name.replace(/[^A-Za-z]/g, "").slice(0, 6).toUpperCase() || "MEMBER"}${id.slice(0, 4).toUpperCase()}`;
+  const passwordHash = await hashPassword(password);
 
   await sql(
     `insert into customers (
       id, slug, persona, owner_sub, name, phone, email, plate, tier, enrolled, points,
       membership_status, plan_name, plan_price_cents, single_wash_price_cents, monthly_washes,
-      referral_code, free_wash_code, is_sample
+      referral_code, free_wash_code, is_sample, password_hash
     ) values (
       $1, $1, 'self', $2, $3, $4, $5, $6, $7, true, $8,
       $9, $10, $11, $12, 0,
-      $13, $14, false
+      $13, $14, false, $15
     )`,
     [
       id,
@@ -121,6 +126,7 @@ export async function signup(input: {
       express?.singleCents ?? 0,
       referral,
       freeWashCode,
+      passwordHash,
     ],
   );
   if (rewards) {
@@ -139,7 +145,7 @@ export async function signup(input: {
   return { token, customer: await getCustomer(owner, "self") };
 }
 
-export async function signin(contact: string) {
+export async function signin(contact: string, password: string) {
   const raw = contact.trim();
   const email = raw.toLowerCase();
   const phone = digits(raw);
@@ -151,9 +157,11 @@ export async function signin(contact: string) {
      limit 1`,
     [phone.length >= 7 ? phone : "", email],
   );
-  if (!rows[0]) throw new ApiError(404, "NOT_FOUND");
-  const token = await issueSession(String(rows[0].id));
-  return { token, customer: await getCustomer(String(rows[0].owner_sub), String(rows[0].persona || "self")) };
+  const row = rows[0];
+  const matches = row ? await verifyPassword(password, String(row.password_hash || "")) : await verifyPassword(password, "");
+  if (!row || !matches) throw new ApiError(401, "AUTH_FAILED");
+  const token = await issueSession(String(row.id));
+  return { token, customer: await getCustomer(String(row.owner_sub), String(row.persona || "self")) };
 }
 
 export async function signout(request: Request) {

@@ -1,10 +1,10 @@
 import { listTickets } from "@/server/tickets";
-import { handle } from "@/server/http";
+import { withStaff } from "@/server/staffAuth";
 
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  return handle(async () => {
+  return withStaff(request, async () => {
     const url = new URL(request.url);
     return listTickets({
       status: url.searchParams.get("status"),

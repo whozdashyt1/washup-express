@@ -21,6 +21,7 @@ export function AuthPanel({
   const [email, setEmail] = useState("");
   const [plate, setPlate] = useState("");
   const [planId, setPlanId] = useState("rewards");
+  const [password, setPassword] = useState("");
   const [contact, setContact] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -31,13 +32,14 @@ export function AuthPanel({
     setError("");
     try {
       const path = mode === "signup" ? "/api/auth/signup" : "/api/auth/signin";
-      const body = mode === "signup" ? { name, phone, email, plate, planId } : { contact };
+      const body = mode === "signup" ? { name, phone, email, plate, planId, password } : { contact, password };
       const data = await api<{ customer: CustomerDTO }>(path, { method: "POST", body: JSON.stringify(body) });
       onSignedIn(data.customer);
     } catch (reason) {
       const code = reason instanceof Error ? reason.message : "";
       if (code === "ALREADY_ENROLLED") setError(es ? "Ese teléfono o correo ya tiene una cuenta. Entra en su lugar." : "That phone or email already has an account. Sign in instead.");
-      else if (code === "NOT_FOUND") setError(es ? "No encontramos esa cuenta." : "We couldn't find that account.");
+      else if (code === "AUTH_FAILED") setError(es ? "Ese teléfono, correo o contraseña no coincide." : "That phone, email, or password does not match.");
+      else if (code === "NEED_PASSWORD") setError(es ? "Usa una contraseña de al menos 8 caracteres." : "Use a password of at least 8 characters.");
       else if (code === "NEED_CONTACT" || code === "NEED_NAME") setError(es ? "Escribe tu nombre y un teléfono o correo." : "Enter your name and a phone number or email.");
       else setError(t(lang, "errGeneric"));
     } finally {
@@ -51,8 +53,8 @@ export function AuthPanel({
         <h2 className="text-base font-extrabold">{es ? "Tu cuenta WashUp" : "Your WashUp account"}</h2>
         <p className="mt-1 text-xs text-sky-100">
           {es
-            ? "Regístrate o entra con tu teléfono o correo. Tu sesión se queda en este teléfono."
-            : "Sign up or sign back in with your phone or email. Your session stays on this phone."}
+            ? "Regístrate con tu teléfono o correo y una contraseña. Tu sesión se queda en este teléfono."
+            : "Sign up with your phone or email and a password. Your session stays on this phone."}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -70,6 +72,7 @@ export function AuthPanel({
           <input className="field" inputMode="tel" placeholder={es ? "Teléfono" : "Phone"} value={phone} onChange={(event) => setPhone(event.target.value)} data-testid="signup-phone" />
           <input className="field" inputMode="email" placeholder={es ? "Correo" : "Email"} value={email} onChange={(event) => setEmail(event.target.value)} data-testid="signup-email" />
           <input className="field uppercase" placeholder={es ? "Placa (opcional)" : "License plate (optional)"} value={plate} onChange={(event) => setPlate(event.target.value)} data-testid="signup-plate" />
+          <input className="field" type="password" autoComplete="new-password" placeholder={es ? "Contraseña (8+ caracteres)" : "Password (8+ characters)"} value={password} onChange={(event) => setPassword(event.target.value)} data-testid="signup-password" />
           <label className="block text-xs font-bold text-slate-600">
             {es ? "Plan" : "Plan"}
             <select className="field mt-1" value={planId} onChange={(event) => setPlanId(event.target.value)} data-testid="signup-plan">
@@ -88,6 +91,7 @@ export function AuthPanel({
       ) : (
         <div className="card space-y-2">
           <input className="field" placeholder={es ? "Teléfono o correo" : "Phone or email"} value={contact} onChange={(event) => setContact(event.target.value)} data-testid="signin-contact" />
+          <input className="field" type="password" autoComplete="current-password" placeholder={es ? "Contraseña" : "Password"} value={password} onChange={(event) => setPassword(event.target.value)} data-testid="signin-password" />
           <button type="button" className="btn-blue w-full" disabled={working} onClick={submit} data-testid="signin-submit">
             {working ? t(lang, "working") : es ? "Entrar" : "Sign in"}
           </button>

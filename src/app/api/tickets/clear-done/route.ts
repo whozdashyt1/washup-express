@@ -1,8 +1,8 @@
 import { clearDoneTickets } from "@/server/tickets";
-import { handle } from "@/server/http";
+import { withStaff } from "@/server/staffAuth";
 
 export const dynamic = "force-dynamic";
 
-export function POST() {
-  return handle(() => clearDoneTickets());
+export function POST(request: Request) {
+  return withStaff(request, () => clearDoneTickets());
 }

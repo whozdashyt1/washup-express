@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { recordSync, simulateReferral, simulateRenewal, simulateVisit } from "@/server/loyalty";
-import { readJson, handle } from "@/server/http";
+import { readJson } from "@/server/http";
+import { withStaff } from "@/server/staffAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const schema = z.object({
 });
 
 export function POST(request: Request) {
-  return handle(async () => {
+  return withStaff(request, async () => {
     const body = schema.parse(await readJson(request));
     const input = { customerSlug: body.customerSlug, plate: body.plate, source: "webhook", message: body.message };
     if (body.type === "visit") return simulateVisit(input);
