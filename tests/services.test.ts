@@ -1,0 +1,181 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { prisma } from "@/server/db";
+import { enrollCustomer, getCustomer } from "@/server/customers";
+import { simulateReferral, simulateRenewal, simulateVisit } from "@/server/loyalty";
+import { placeOrder, redeemReward } from "@/server/orders";
+import { acceptRetention, confirmCancellation, declineRetention, startRetention } from "@/server/retention";
+import { seed } from "@/server/seed";
+import { clearDoneTickets, listTickets, updateTicket } from "@/server/tickets";
+import { ApiError } from "@/server/errors";
+
+beforeEach(async () => {
+  await seed();
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+describe("seeded wash club", () => {
+  it("loads Sarah's Express account from the prototype", async () => {
+    const sarah = await getCustomer("express-sarah");
+    expect(sarah.points).toBe(1420);
+    expect(sarah.plate).toBe("TX-WUP8405");
+    expect(sarah.planPriceCents).toBe(3999);
+    expect(sarah.membershipStatus).toBe("ACTIVE");
+    expect(sarah.dailyVisitAwarded).toBe(false);
+    expect(sarah.ledger.map((entry) => entry.labelKey)).toEqual([
+      "ledger.renewalBonus",
+      "ledger.detail",
+      "ledger.dailyVisit",
+      "ledger.referralNamed",
+    ]);
+    expect(sarah.vouchers[0]?.code).toBe("WUP-AIR92");
+    expect(sarah.tickets[0]?.publicId).toBe("T-104");
+    expect(sarah.tickets[0]?.status).toBe("IN_PROGRESS");
+  });
+});
+
+describe("loyalty events", () => {
+  it("refuses a tunnel visit until the guest enrolls, then pays the 1x rate", async () => {
+    await expect(simulateVisit({ customerSlug: "guest-jordan" })).rejects.toMatchObject({ code: "ENROLL_REQUIRED" });
+    const enrolled = await enrollCustomer("guest-jordan", {
+      phone: "832-555-0192",
+      plate: "tx-new26",
+    });
+    expect(enrolled.tier).toBe("REWARDS");
+    expect(enrolled.points).toBe(100);
+    expect(enrolled.plate).toBe("TX-NEW26");
+    expect(enrolled.freeWashCode).toMatch(/^FREE-QS-\d{4}$/);
+
+    const visit = await simulateVisit({ customerSlug: "guest-jordan" });
+    expect(visit.pointsAwarded).toBe(200);
+    expect(visit.customer.points).toBe(300);
+    expect(visit.message).toBe("WashAssist POS sync: Non-member paid $20 -> +200 pts (1x rate).");
+  });
+
+  it("enforces the Express one-visit cap on the Houston day and resets the next morning", async () => {
+    const first = await simulateVisit({ customerSlug: "express-sarah", now: new Date("2026-06-15T03:30:00Z") });
+    const second = await simulateVisit({ customerSlug: "express-sarah", now: new Date("2026-06-15T04:30:00Z") });
+    const nextDay = await simulateVisit({ customerSlug: "express-sarah", now: new Date("2026-06-15T05:30:00Z") });
+    expect(first.pointsAwarded).toBe(25);
+    expect(second.pointsAwarded).toBe(0);
+    expect(second.message).toContain("0 pts");
+    expect(nextDay.pointsAwarded).toBe(25);
+    expect(nextDay.customer.points).toBe(1420 + 50);
+    expect(nextDay.customer.monthlyWashes).toBe(6);
+  });
+
+  it("awards the monthly Express bonus and skips everyone else", async () => {
+    await expect(simulateRenewal({ customerSlug: "rewards-alex" })).rejects.toBeInstanceOf(ApiError);
+    const skipped = await prisma.washAssistEvent.findFirst({ where: { message: { contains: "Monthly renewal skipped" } } });
+    expect(skipped).not.toBeNull();
+    const renewal = await simulateRenewal({ customerSlug: "express-sarah" });
+    expect(renewal.pointsAwarded).toBe(400);
+    expect(renewal.message).toBe("WashAssist Billing Webhook: $39.99 paid -> +400 Express Loyalty points.");
+    const referral = await simulateReferral({ plate: "TX-WUP8405", source: "webhook" });
+    expect(referral.pointsAwarded).toBe(500);
+  });
+
+  it("redeems a reward only when the balance covers it", async () => {
+    const redeemed = await redeemReward("rewards-alex", "fragrance");
+    expect(redeemed.points).toBe(190);
+    expect(redeemed.vouchers[0]?.code).toMatch(/^RDM-\d{4}$/);
+    await expect(redeemReward("rewards-alex", "ultimate")).rejects.toMatchObject({ code: "NEED_POINTS" });
+  });
+});
+
+describe("orders and dispatch", () => {
+  it("creates a paid detail ticket and a bay supply ticket", async () => {
+    const detail = await placeOrder("express-sarah", {
+      type: "detail",
+      serviceId: "rims",
+      isParked: true,
+      selectedBay: 7,
+    });
+    expect(detail.pointsAwarded).toBe(300);
+    expect(detail.customer.points).toBe(1720);
+    const supply = await placeOrder("express-sarah", {
+      type: "supply",
+      supplyId: "fragrance",
+      isParked: true,
+      selectedBay: 4,
+      fragranceScent: "Cherry Scent",
+    });
+    const queue = await listTickets({ kind: "supply" });
+    const ticket = queue.tickets.find((item) => item.publicId === supply.publicId);
+    expect(ticket?.locationParams.bay).toBe("4");
+    expect(ticket?.titleParams.scent).toBe("Cherry Scent");
+    await expect(
+      placeOrder("express-sarah", {
+        type: "detail",
+        serviceId: "carpet",
+        isParked: false,
+        selectedBay: 7,
+        vehicleMake: " ",
+        vehicleColor: "",
+      }),
+    ).rejects.toMatchObject({ code: "NEED_VEHICLE" });
+  });
+
+  it("moves a ticket New -> In Progress -> Done and archives it", async () => {
+    const created = await placeOrder("rewards-alex", {
+      type: "alert",
+      issue: "vacuum",
+      isParked: true,
+      selectedBay: 3,
+    });
+    const carlos = await prisma.staffMember.findUniqueOrThrow({ where: { name: "Carlos" } });
+    await expect(updateTicket(created.publicId, { status: "DONE" })).rejects.toMatchObject({ code: "INVALID_TRANSITION" });
+    const claimed = await updateTicket(created.publicId, { status: "IN_PROGRESS", assigneeId: carlos.id });
+    expect(claimed.status).toBe("IN_PROGRESS");
+    expect(claimed.assignee?.name).toBe("Carlos");
+    const done = await updateTicket(created.publicId, { status: "DONE" });
+    expect(done.status).toBe("DONE");
+    await clearDoneTickets();
+    const queue = await listTickets({});
+    expect(queue.tickets.some((ticket) => ticket.publicId === created.publicId)).toBe(false);
+    const stored = await prisma.ticket.findUniqueOrThrow({ where: { publicId: created.publicId } });
+    expect(stored.archived).toBe(true);
+  });
+});
+
+describe("save offer ladder", () => {
+  it("cancels only after three declines and alerts staff plus WashAssist", async () => {
+    let session = await startRetention("express-sarah", "price");
+    expect(session.offers).toHaveLength(3);
+    session = await declineRetention("express-sarah", session.sessionId);
+    session = await declineRetention("express-sarah", session.sessionId);
+    session = await declineRetention("express-sarah", session.sessionId);
+    expect(session.step).toBe("final");
+    const result = await confirmCancellation("express-sarah", session.sessionId);
+    expect(result.customer.membershipStatus).toBe("CANCELLED");
+    const ticket = await prisma.ticket.findUniqueOrThrow({ where: { publicId: result.publicId } });
+    expect(ticket.kind).toBe("cancel");
+    const event = await prisma.washAssistEvent.findFirst({ where: { type: "cancel" } });
+    expect(event?.message).toBe("Membership CANCELLED after declining all 3 save offers. Syncing cancellation to WashAssist.");
+    await expect(startRetention("express-sarah", "price")).rejects.toMatchObject({ code: "NOT_MEMBER" });
+  });
+
+  it("accepts the pause offer and respects a used 50% discount", async () => {
+    const pause = await startRetention("express-sarah", "unused");
+    expect(pause.offers[0].id).toBe("pause");
+    const saved = await acceptRetention("express-sarah", pause.sessionId);
+    expect(saved.customer.membershipStatus).toBe("PAUSED");
+    expect(saved.customer.annualOffers["50"].used).toBe(false);
+    const price = await startRetention("express-sarah", "price");
+    const accepted = await acceptRetention("express-sarah", price.sessionId);
+    expect(accepted.customer.annualOffers["50"].used).toBe(true);
+    const again = await startRetention("express-sarah", "price");
+    expect(again.offers[0].id).toBe("alt_50");
+  });
+
+  it("offers 50% again after 365 days", async () => {
+    const sarah = await prisma.customer.findUniqueOrThrow({ where: { slug: "express-sarah" } });
+    await prisma.annualSaveUsage.create({
+      data: { customerId: sarah.id, tierKey: "50", usedAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000) },
+    });
+    const session = await startRetention("express-sarah", "price");
+    expect(session.offers[0].id).toBe("off_50");
+  });
+});
