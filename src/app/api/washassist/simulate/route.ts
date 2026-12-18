@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireIdentity } from "../../../../../cursor/identity";
 import { simulateReferral, simulateRenewal, simulateVisit } from "@/server/loyalty";
 import { handle, readJson } from "@/server/http";
 
@@ -9,7 +10,9 @@ const schema = z.object({
   customerSlug: z.string().min(1),
 });
 
-export function POST(request: Request) {
+export async function POST(request: Request) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
   return handle(async () => {
     const body = schema.parse(await readJson(request));
     const input = { customerSlug: body.customerSlug, source: "simulation" };

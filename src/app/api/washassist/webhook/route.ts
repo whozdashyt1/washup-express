@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireIdentity } from "../../../../../cursor/identity";
 import { recordSync, simulateReferral, simulateRenewal, simulateVisit } from "@/server/loyalty";
 import { handle, readJson } from "@/server/http";
 
@@ -11,7 +12,9 @@ const schema = z.object({
   message: z.string().max(240).optional(),
 });
 
-export function POST(request: Request) {
+export async function POST(request: Request) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
   return handle(async () => {
     const body = schema.parse(await readJson(request));
     const input = { customerSlug: body.customerSlug, plate: body.plate, source: "webhook", message: body.message };
