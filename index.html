@@ -277,6 +277,34 @@
     const I18N = {
       en: {
         navHome: "Home", navServices: "Bay/Order", navRewards: "Rewards", navAccount: "Plan",
+        signupTitle: "Join WashUp",
+        signupMemberQuestion: "Are you currently an Express Loyalty Club member?",
+        signupYesMember: "Yes, I am a member",
+        signupNoMember: "No, I am not a member",
+        signupTierChoice: "Choose how you want to earn",
+        rewardsTierTitle: "WashUp Rewards",
+        rewardsTierFree: "Free to join — earns 10 points for every $1 spent (1x)",
+        rewardsTierPerks: "Free rewards account; paid WashUp visits still earn points.",
+        joinRewards: "Join Free WashUp Rewards",
+        expressTierTitle: "Express Loyalty Club",
+        expressTierDetails: "Paid membership — 2x points and member-only perks.",
+        expressOffer: "Current offer: 50% off the first month.",
+        joinExpress: "Join Express Loyalty — 50% Off",
+        portalSignupNote: "Complete paid membership enrollment at the WashUp portal, then return to finish this profile.",
+        signupProfileTitle: "Sign in / Create profile",
+        signupName: "Full name",
+        signupEmail: "Email",
+        signupPhone: "Phone number",
+        signupPlate: "License plate number",
+        signupContinue: "Continue",
+        signupComplete: "Profile complete",
+        signupClubProfile: "Complete the club profile",
+        signupRewardsMember: "WashUp Rewards 1x",
+        signupClubMember: "Express Loyalty Club 2x",
+        signupRequired: "Enter name, email, phone number, and license plate.",
+        signupClubPortalOpen: "Open the Express Loyalty portal",
+        signupClubReturn: "I joined — continue profile",
+        signupLaterClub: "Upgrade to Express Loyalty Club",
         freeWashTitle: "New Customer Gift: Free Quick Splash ($10)",
         freeWashSub: "Complete WashUp Rewards enrollment with phone & plate to unlock 1 free basic wash.",
         claimFreeWash: "Enroll & Claim Free Wash",
@@ -606,6 +634,34 @@
       },
       es: {
         navHome: "Inicio", navServices: "Bahía/Pedir", navRewards: "Premios", navAccount: "Plan",
+        signupTitle: "Unirse a WashUp",
+        signupMemberQuestion: "¿Actualmente es miembro del Express Loyalty Club?",
+        signupYesMember: "Sí, soy miembro",
+        signupNoMember: "No, no soy miembro",
+        signupTierChoice: "Elija cómo quiere ganar",
+        rewardsTierTitle: "WashUp Rewards",
+        rewardsTierFree: "Unirse es gratis — gana 10 puntos por cada $1 gastado (1x)",
+        rewardsTierPerks: "Cuenta gratuita de recompensas; los lavados pagados siguen ganando puntos.",
+        joinRewards: "Unirse Gratis a WashUp Rewards",
+        expressTierTitle: "Express Loyalty Club",
+        expressTierDetails: "Membresía paga — puntos 2x y beneficios exclusivos.",
+        expressOffer: "Oferta actual: 50% de descuento el primer mes.",
+        joinExpress: "Unirse a Express Loyalty — 50% Off",
+        portalSignupNote: "Complete la inscripción paga en el portal de WashUp y luego regrese para terminar este perfil.",
+        signupProfileTitle: "Iniciar sesión / Crear perfil",
+        signupName: "Nombre completo",
+        signupEmail: "Correo electrónico",
+        signupPhone: "Número de teléfono",
+        signupPlate: "Número de placa",
+        signupContinue: "Continuar",
+        signupComplete: "Perfil completado",
+        signupClubProfile: "Completar perfil del club",
+        signupRewardsMember: "WashUp Rewards 1x",
+        signupClubMember: "Express Loyalty Club 2x",
+        signupRequired: "Ingrese nombre, correo, teléfono y placa.",
+        signupClubPortalOpen: "Abrir el portal de Express Loyalty",
+        signupClubReturn: "Ya me inscribí — continuar perfil",
+        signupLaterClub: "Actualizar a Express Loyalty Club",
         freeWashTitle: "Regalo Nuevo Cliente: Quick Splash Gratis ($10)",
         freeWashSub: "Completa tu registro en WashUp Rewards con teléfono y placa para desbloquear 1 lavado básico gratis.",
         claimFreeWash: "Registrar y Obtener Lavado Gratis",
@@ -960,6 +1016,10 @@
       notifications: [],
       plate: "TX-WUP8405",
       phone: "832-555-0192",
+      name: "Sarah M.",
+      email: "sarah@example.com",
+      signupStep: "memberQuestion",
+      signupChoice: null,
       planName: "Ultimate WashUp ($39.99/mo)",
       monthlyWashes: 4,
       singleWashPrice: 25,
@@ -1040,6 +1100,10 @@
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) Object.assign(state, JSON.parse(saved));
+        if (typeof state.name !== "string") state.name = "";
+        if (typeof state.email !== "string") state.email = "";
+        if (!["memberQuestion", "tierChoice", "profile", "clubProfile"].includes(state.signupStep)) state.signupStep = "memberQuestion";
+        if (!["rewards", "express"].includes(state.signupChoice)) state.signupChoice = null;
         if (!Number.isFinite(state.lifetimePoints)) state.lifetimePoints = Math.max(0, Number(state.points) || 0);
         if (!Array.isArray(state.staffRoster)) state.staffRoster = [
           { name: "Carlos", active: true },
@@ -1292,19 +1356,11 @@
     }
 
     function openKioskJoin() {
-      const code = "JOIN-8405";
-      document.getElementById("modalBox").innerHTML = `
-        <div class="bg-[#0D2B56] text-white p-4 flex items-center justify-between">
-          <div><div class="text-xs text-sky-200 font-semibold">WashUp Express</div><h3 class="text-base font-extrabold">${t("kioskJoin")}</h3></div>
-          <button type="button" onclick="closeModal()" class="text-xs px-2.5 py-1 rounded-lg bg-white/15">Close</button>
-        </div>
-        <div class="p-5 text-center space-y-3">
-          ${qrSvg(code)}
-          <div class="font-mono font-extrabold tracking-wider">${code}</div>
-          <p class="text-xs text-slate-600">${t("kioskJoinDesc")}</p>
-          <button type="button" onclick="closeModal();setPersona('new');setTab('home')" class="w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 font-extrabold text-sm">${t("startSignup")}</button>
-        </div>`;
-      document.getElementById("modalOverlay").classList.remove("hidden");
+      closeModal();
+      setPersona("new");
+      state.signupStep = "memberQuestion";
+      state.signupChoice = null;
+      render();
     }
 
     function logEvent(msg) {
@@ -1475,6 +1531,10 @@
         state.enrolled = false;
         state.phone = "832-555-0192";
         state.plate = "TX-NEW26";
+        state.name = "";
+        state.email = "";
+        state.signupStep = "memberQuestion";
+        state.signupChoice = null;
         state.freeWashClaimed = false;
         state.freeWashCode = null;
         state.points = 0;
@@ -1531,22 +1591,67 @@
       render();
     }
 
-    function enrollNewCustomer() {
-      const phoneInput = document.getElementById("newPhone");
-      const plateInput = document.getElementById("newPlate");
-      const phone = phoneInput ? phoneInput.value.trim() : "832-555-0192";
-      const plate = plateInput ? plateInput.value.trim().toUpperCase() : "TX-NEW2026";
-      if (!phone || !plate) return;
+    function chooseSignupMember(isMember) {
+      state.signupChoice = null;
+      state.signupStep = isMember ? "profile" : "tierChoice";
+      if (isMember) state.signupChoice = "express";
+      render();
+    }
+
+    function chooseSignupTier(tier) {
+      state.signupChoice = tier;
+      state.signupStep = tier === "express" ? "clubProfile" : "profile";
+      render();
+    }
+
+    function upgradeToClub() {
+      state.persona = "new";
+      state.enrolled = false;
+      state.signupChoice = "express";
+      state.signupStep = "clubProfile";
+      render();
+    }
+
+    function completeSignup() {
+      const nameInput = document.getElementById("signupName");
+      const emailInput = document.getElementById("signupEmail");
+      const phoneInput = document.getElementById("signupPhone");
+      const plateInput = document.getElementById("signupPlate");
+      const name = nameInput ? nameInput.value.trim() : "";
+      const email = emailInput ? emailInput.value.trim() : "";
+      const phone = phoneInput ? phoneInput.value.trim() : "";
+      const plate = plateInput ? plateInput.value.trim().toUpperCase() : "";
+      if (!name || !email || !phone || !plate) {
+        alert(t("signupRequired"));
+        return;
+      }
+      if (state.signupChoice === "express") {
+        state.persona = "express";
+        state.membershipStatus = "Active";
+        state.membershipTier = "ultimate";
+      } else {
+        state.persona = "rewards";
+        state.membershipStatus = "None";
+        state.membershipTier = "quick";
+      }
       state.enrolled = true;
-      state.persona = "rewards";
+      state.name = name;
+      state.email = email;
       state.phone = phone;
       state.plate = plate;
-      state.freeWashClaimed = true;
-      state.freeWashCode = "FREE-QS-" + Math.floor(1000 + Math.random() * 9000);
-      awardPoints(100);
-      state.ledger.unshift({ label: "WashUp Rewards Sign-Up Bonus", pts: "+100", time: "Just now" });
-      state.vouchers.unshift({ id: "V-" + Date.now(), title: "Free Quick Splash Wash ($10)", code: state.freeWashCode, used: false });
-      logEvent("New customer enrolled (" + plate + ") -> +100 pts & single-use Free Quick Splash voucher issued.");
+      const tierLabel = state.persona === "express" ? "Express Loyalty Club 2x" : "WashUp Rewards 1x";
+      if (state.persona === "rewards") {
+        state.freeWashClaimed = true;
+        state.freeWashCode = "FREE-QS-" + Math.floor(1000 + Math.random() * 9000);
+        awardPoints(100);
+        state.ledger.unshift({ label: tierLabel + " Sign-Up / Profile", pts: "+100", time: "Just now" });
+        state.vouchers.unshift({ id: "V-" + Date.now(), title: "Free Quick Splash Wash ($10)", code: state.freeWashCode, used: false });
+      } else {
+        state.freeWashClaimed = false;
+        state.freeWashCode = null;
+      }
+      state.signupStep = "complete";
+      logEvent("Customer completed " + tierLabel + " signup (" + plate + ") -> profile saved locally.");
       render();
     }
 
@@ -2204,14 +2309,51 @@
       return `
         ${isNew && !state.enrolled ? `
           <div class="rounded-2xl bg-gradient-to-br from-[#0B4F9C] to-[#0D2B56] text-white p-4 space-y-3 shadow">
-            <span class="inline-block text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-[#6BC048] text-slate-950">${t("firstTimeVisitor")}</span>
-            <h2 class="text-base font-extrabold leading-snug">${t("freeWashTitle")}</h2>
-            <p class="text-xs text-sky-100">${t("freeWashSub")}</p>
-            <div class="space-y-2 bg-white/10 p-3 rounded-xl">
-                <input id="newPhone" type="tel" value="${escapeHtml(state.phone)}" placeholder="Mobile Phone (SMS verify)" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold" />
-                <input id="newPlate" type="text" value="${escapeHtml(state.plate)}" placeholder="License Plate #" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold uppercase" />
-              <button type="button" onclick="enrollNewCustomer()" class="w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 font-extrabold text-xs">${t("claimFreeWash")}</button>
-            </div>
+            <span class="inline-block text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-[#6BC048] text-slate-950">${t("signupTitle")}</span>
+            ${state.signupStep === "memberQuestion" ? `
+              <h2 class="text-base font-extrabold leading-snug">${t("signupMemberQuestion")}</h2>
+              <div class="grid grid-cols-1 gap-2">
+                <button type="button" onclick="chooseSignupMember(true)" class="w-full py-3 rounded-xl bg-[#6BC048] text-slate-950 font-extrabold text-xs">${t("signupYesMember")}</button>
+                <button type="button" onclick="chooseSignupMember(false)" class="w-full py-3 rounded-xl bg-white text-[#0D2B56] font-extrabold text-xs">${t("signupNoMember")}</button>
+              </div>
+            ` : state.signupStep === "tierChoice" ? `
+              <h2 class="text-base font-extrabold leading-snug">${t("signupTierChoice")}</h2>
+              <div class="space-y-2">
+                <button type="button" onclick="chooseSignupTier('rewards')" class="w-full text-left p-3 rounded-xl bg-white/10 border border-sky-300/40 space-y-1">
+                  <div class="text-sm font-extrabold">${t("rewardsTierTitle")}</div>
+                  <div class="text-xs text-sky-100">${t("rewardsTierFree")}</div>
+                  <div class="text-xs text-sky-100">${t("rewardsTierPerks")}</div>
+                  <div class="mt-2 inline-block px-2.5 py-1.5 rounded-lg bg-[#6BC048] text-slate-950 font-bold">${t("joinRewards")}</div>
+                </button>
+                <button type="button" onclick="chooseSignupTier('express')" class="w-full text-left p-3 rounded-xl bg-emerald-500/15 border border-emerald-300/50 space-y-1">
+                  <div class="text-sm font-extrabold">${t("expressTierTitle")}</div>
+                  <div class="text-xs text-sky-100">${t("expressTierDetails")}</div>
+                  <div class="text-xs font-bold text-[#6BC048]">${t("expressOffer")}</div>
+                  <div class="mt-2 inline-block px-2.5 py-1.5 rounded-lg bg-[#6BC048] text-slate-950 font-bold">${t("joinExpress")}</div>
+                </button>
+              </div>
+            ` : state.signupStep === "clubProfile" ? `
+              <h2 class="text-base font-extrabold leading-snug">${t("signupClubProfile")}</h2>
+              <p class="text-xs text-sky-100">${t("portalSignupNote")}</p>
+              <a href="${PORTAL_URL}" target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 font-extrabold text-xs">${t("signupClubPortalOpen")} ↗</a>
+              <div class="space-y-2 bg-white/10 p-3 rounded-xl">
+                <input id="signupName" type="text" value="${escapeHtml(state.name)}" placeholder="${t("signupName")}" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold" />
+                <input id="signupEmail" type="email" value="${escapeHtml(state.email)}" placeholder="${t("signupEmail")}" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold" />
+                <input id="signupPhone" type="tel" value="${escapeHtml(state.phone)}" placeholder="${t("signupPhone")}" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold" />
+                <input id="signupPlate" type="text" value="${escapeHtml(state.plate)}" placeholder="${t("signupPlate")}" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold uppercase" />
+                <button type="button" onclick="completeSignup()" class="w-full py-2.5 rounded-xl bg-white text-[#0D2B56] font-extrabold text-xs">${t("signupClubReturn")}</button>
+              </div>
+            ` : `
+              <h2 class="text-base font-extrabold leading-snug">${t("signupProfileTitle")}</h2>
+              <p class="text-xs text-sky-100">${state.signupChoice === "express" ? t("signupClubMember") : t("signupRewardsMember")}</p>
+              <div class="space-y-2 bg-white/10 p-3 rounded-xl">
+                <input id="signupName" type="text" value="${escapeHtml(state.name)}" placeholder="${t("signupName")}" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold" />
+                <input id="signupEmail" type="email" value="${escapeHtml(state.email)}" placeholder="${t("signupEmail")}" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold" />
+                <input id="signupPhone" type="tel" value="${escapeHtml(state.phone)}" placeholder="${t("signupPhone")}" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold" />
+                <input id="signupPlate" type="text" value="${escapeHtml(state.plate)}" placeholder="${t("signupPlate")}" class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 bg-white font-semibold uppercase" />
+                <button type="button" onclick="completeSignup()" class="w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 font-extrabold text-xs">${t("signupContinue")}</button>
+              </div>
+            `}
           </div>
         ` : `
           <div class="rounded-2xl p-4 text-white shadow space-y-3 ${isExpress ? "bg-gradient-to-br from-[#0D2B56] via-[#0B4F9C] to-emerald-800" : "bg-gradient-to-br from-[#0B4F9C] to-[#0D2B56]"}">
@@ -2298,9 +2440,8 @@
           <div class="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2 shadow-sm">
             <div class="text-xs font-extrabold text-[#0B4F9C]">${t("joinUnlimitedTitle")}</div>
             <p class="text-xs text-slate-600">${t("joinUnlimitedSub")}</p>
-            <a href="${PORTAL_URL}" target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 font-extrabold text-xs">
-              ${t("joinPortalBtn")} ↗
-            </a>
+            <button type="button" onclick="upgradeToClub()" class="block text-center w-full py-2.5 rounded-xl bg-[#6BC048] text-slate-950 font-extrabold text-xs">${t("signupLaterClub")}</button>
+            <a href="${PORTAL_URL}" target="_blank" rel="noopener noreferrer" class="block text-center text-xs font-bold text-[#0B4F9C] underline">${t("signupClubPortalOpen")} ↗</a>
           </div>
         ` : ""}
       `;
