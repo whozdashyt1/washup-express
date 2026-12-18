@@ -34,10 +34,10 @@ if (!again.customer.tickets.some((ticket) => ticket.publicId === order.publicId)
 if (again.customer.points !== before.customer.points) throw new Error("A free supply changed points");
 
 const staff = await call("/api/staff");
-const carlos = staff.staff.find((member) => member.name === "Carlos");
+const josh = staff.staff.find((member) => member.name === "Josh");
 await call(`/api/tickets/${order.publicId}`, {
   method: "PATCH",
-  body: JSON.stringify({ status: "IN_PROGRESS", assigneeId: carlos.id }),
+  body: JSON.stringify({ status: "IN_PROGRESS", assigneeId: josh.id }),
 });
 const queue = await call("/api/tickets?status=IN_PROGRESS");
 if (!queue.tickets.some((ticket) => ticket.publicId === order.publicId)) throw new Error("Ticket did not advance");

@@ -89,7 +89,7 @@ export function StaffConsole() {
     };
   }, [ready, status, kind, lang, onDuty]);
 
-  const carlosId = staff.find((member) => member.name === "Carlos")?.id ?? staff[0]?.id ?? "";
+  const joshId = staff.find((member) => member.name === "Josh")?.id ?? staff[0]?.id ?? "";
   const rule = t(lang, "ruleExpress");
 
   async function patchTicket(publicId: string, body: { status?: "IN_PROGRESS" | "DONE"; assigneeId?: string }) {
@@ -150,7 +150,7 @@ export function StaffConsole() {
   }
 
   function assigneeFor(ticket: TicketDTO): string {
-    return choices[ticket.publicId] ?? ticket.assignee?.id ?? carlosId;
+    return choices[ticket.publicId] ?? ticket.assignee?.id ?? joshId;
   }
 
   async function unlockBooth() {
@@ -223,8 +223,8 @@ export function StaffConsole() {
             <h2 className="text-base font-extrabold">{lang === "es" ? "Gerencia" : "Manager"}</h2>
             <p className="mt-1 text-xs text-slate-500">
               {lang === "es"
-                ? "Julz abre esto con el código del puesto para dar códigos personales. Carlos, Maya, Luis y Julz ya están en la lista."
-                : "Julz opens this with the booth code to set personal codes. Carlos, Maya, Luis, and Julz are already on the list."}
+                ? "Julz abre esto con el código del puesto para dar códigos personales. Julz, Josh, Tony, Orlando y Manuel ya están en la lista."
+                : "Julz opens this with the booth code to set personal codes. Julz, Josh, Tony, Orlando, and Manuel are already on the list."}
             </p>
             <input className="field mt-3" type="password" autoComplete="current-password" value={boothCode} onChange={(event) => setBoothCode(event.target.value)} data-testid="booth-code" />
             <button type="button" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.length < 1} onClick={unlockBooth} data-testid="booth-unlock">

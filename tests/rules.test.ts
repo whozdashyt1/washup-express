@@ -93,10 +93,10 @@ describe("prototype copy", () => {
   });
 
   it("gives the next bay to the clocked-in attendant with the fewest active bays", () => {
-    const carlos = { id: "carlos", clockedInAt: "2026-01-01T10:00:00.000Z", activeBays: 2, lastAssigned: "2026-01-01T12:00:00.000Z" };
-    const maya = { id: "maya", clockedInAt: "2026-01-01T10:05:00.000Z", activeBays: 1, lastAssigned: "2026-01-01T11:00:00.000Z" };
-    const luis = { id: "luis", clockedInAt: "2026-01-01T09:00:00.000Z", activeBays: 1, lastAssigned: "2026-01-01T10:00:00.000Z" };
-    expect(pickAttendant([carlos, maya, luis])).toBe("luis");
+    const josh = { id: "josh", clockedInAt: "2026-01-01T10:00:00.000Z", activeBays: 2, lastAssigned: "2026-01-01T12:00:00.000Z" };
+    const tony = { id: "tony", clockedInAt: "2026-01-01T10:05:00.000Z", activeBays: 1, lastAssigned: "2026-01-01T11:00:00.000Z" };
+    const orlando = { id: "orlando", clockedInAt: "2026-01-01T09:00:00.000Z", activeBays: 1, lastAssigned: "2026-01-01T10:00:00.000Z" };
+    expect(pickAttendant([josh, tony, orlando])).toBe("orlando");
     expect(pickAttendant([])).toBeNull();
   });
 

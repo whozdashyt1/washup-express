@@ -143,13 +143,13 @@ describe("orders and dispatch", () => {
       isParked: true,
       selectedBay: 3,
     });
-    const staff = await sql<{ id: string; name: string }>("select id, name from staff_members where name = $1", ["Carlos"]);
-    const carlos = staff[0];
-    expect(carlos).toBeTruthy();
+    const staff = await sql<{ id: string; name: string }>("select id, name from staff_members where name = $1", ["Josh"]);
+    const josh = staff[0];
+    expect(josh).toBeTruthy();
     await expect(updateTicket(created.publicId, { status: "DONE" })).rejects.toMatchObject({ code: "INVALID_TRANSITION" });
-    const claimed = await updateTicket(created.publicId, { status: "IN_PROGRESS", assigneeId: carlos.id });
+    const claimed = await updateTicket(created.publicId, { status: "IN_PROGRESS", assigneeId: josh.id });
     expect(claimed.status).toBe("IN_PROGRESS");
-    expect(claimed.assignee?.name).toBe("Carlos");
+    expect(claimed.assignee?.name).toBe("Josh");
     const done = await updateTicket(created.publicId, { status: "DONE" });
     expect(done.status).toBe("DONE");
     await clearDoneTickets();

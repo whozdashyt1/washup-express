@@ -26,10 +26,12 @@ export async function seed(owner: string) {
 
   await sql(
     `insert into staff_members (id, name, role) values
-      ('staff_carlos', 'Carlos', 'Lead Associate'),
-      ('staff_maya', 'Maya', 'Bay Attendant'),
-      ('staff_luis', 'Luis', 'Site Lead')
-     on conflict (id) do nothing`,
+      ('staff_carlos', 'Josh', 'Lead Associate'),
+      ('staff_maya', 'Tony', 'Bay Attendant'),
+      ('staff_luis', 'Orlando', 'Site Lead'),
+      ('staff_julz', 'Julz', 'Manager'),
+      ('staff_manuel', 'Manuel', 'Bay Attendant')
+     on conflict (id) do update set name = excluded.name, role = excluded.role`,
   );
 
   const jordan = scoped(owner, "guest-jordan");
