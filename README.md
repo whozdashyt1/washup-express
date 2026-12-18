@@ -13,28 +13,23 @@ npm install
 npm run dev
 ```
 
-`npm run dev` starts the app. On this machine it keeps data in a local `.pglite/` folder. The published app uses its own Postgres database, created from `migrations/001_washup.sql`, which already includes the sample customers. Open [http://localhost:3000](http://localhost:3000) for the customer app and [http://localhost:3000/staff](http://localhost:3000/staff) for the booth tablet.
+`npm run dev` starts the app. On this machine it keeps data in a local `.pglite/` folder. The published app uses its own Postgres database. Open [http://localhost:3000](http://localhost:3000) for the customer app and [http://localhost:3000/staff](http://localhost:3000/staff) for the booth tablet.
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Start Next.js. The first request applies migrations and sample data locally |
-| `npm run db:reset` | Delete the local `.pglite/` folder. Use **Reset demo** in the app to restore sample rows without stopping the server |
+| `npm run dev` | Start Next.js. The first request applies migrations locally |
+| `npm run db:reset` | Delete the local `.pglite/` folder |
 | `npm test` | Run Vitest against a temporary in-memory database |
 | `npm run typecheck` | Run `tsc` |
 | `npm run build` / `npm start` | Production build, apply hosted migrations when `DATABASE_URL` is set, then start the server |
 
 No API keys are required. Do not commit a database URL.
 
-## Demo accounts
+## Accounts
 
-The bar at the top switches among the three sample customers. **Reset demo** restores that viewer's points, tickets, and save-offer usage. Each signed-in person has their own copy, so one person's reset does not change anyone else's.
+The customer app starts with sign up and sign in. A visitor enters a name plus a phone number or email, and an optional license plate, then chooses WashUp Rewards or an Express Loyalty plan. Rewards starts with +100 points and a Free Quick Splash code. Express plans start as an active membership. The session cookie keeps them signed in across reloads. Their points, tickets, and membership live in Postgres.
 
-| Button | Who | What to try |
-| --- | --- | --- |
-| New Visitor | Jordan Hale | Enroll with phone + plate. That issues +100 points and a single-use Free Quick Splash code. |
-| WashUp Rewards (1x) | Alex Rivera · `TX-RWD221` · 340 pts | Pay-per-wash. Tunnel visits earn 10 points per $1. |
-| Express Loyalty (2x) | Sarah M. · `TX-WUP8405` · 1,420 pts | Ultimate WashUp at $39.99/mo. One awarded member visit per Houston day. |
-| Staff Alerts | Carlos, Maya, Luis | Live queue for supplies, bay alerts, paid details, retention saves, and cancellations. |
+Staff at `/staff` sees those real orders: supplies, bay alerts, paid details, retention saves, and cancellations. WashAssist visit, renewal, and referral checks stay on the staff page and look the member up by plate. **Start fresh** archives open tickets without deleting accounts. Seeded sample rows from the original prototype stay out of this queue.
 
 The customer app is a phone layout on a desktop and full-bleed on a phone. EN/ES switches the customer experience, including the save-offer ladder. Add it to a home screen from the browser install prompt (manifest, icons, and a small service worker are included).
 
@@ -53,22 +48,20 @@ All routes are JSON and uncached. Useful ones:
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/health` | Process check and site address |
-| GET | `/api/customers` | Demo customer summaries |
-| GET/PATCH | `/api/customers/:slug` | Profile, points, ledger, vouchers, tickets |
-| POST | `/api/customers/:slug/enroll` | Phone + plate enrollment |
-| GET | `/api/customers/:slug/membership` | Plan, wash value, annual save usage |
-| GET | `/api/customers/:slug/loyalty` | Points, multiplier, ledger |
-| POST | `/api/customers/:slug/redemptions` | `{ "rewardId": "fragrance" }` |
-| POST | `/api/customers/:slug/orders` | Supply, bay alert, or paid detail |
-| POST | `/api/customers/:slug/retention` | `start`, `decline`, `accept`, `confirm-cancel` |
-| GET | `/api/tickets?status=&kind=` | Live queue. Status is `NEW`, `IN_PROGRESS`, `DONE`, or `OPEN` |
+| POST | `/api/auth/signup` | Create an account and start a session |
+| POST | `/api/auth/signin` | Sign back in with phone or email |
+| POST | `/api/auth/signout` | End the session |
+| GET/PATCH | `/api/me` | The signed-in profile, points, ledger, vouchers, and tickets |
+| POST | `/api/me/orders` | Supply, bay alert, or paid detail |
+| POST | `/api/me/redemptions` | `{ "rewardId": "fragrance" }` |
+| POST | `/api/me/retention` | `start`, `decline`, `accept`, `confirm-cancel` |
+| GET | `/api/tickets?status=&kind=` | Live queue of real orders. Status is `NEW`, `IN_PROGRESS`, `DONE`, or `OPEN` |
 | PATCH | `/api/tickets/:publicId` | `{ "status": "IN_PROGRESS", "assigneeId": "..." }` |
 | POST | `/api/tickets/clear-done` | Archive finished tickets |
+| POST | `/api/tickets/start-fresh` | Archive every open ticket |
 | GET | `/api/staff` | Associates |
 | GET | `/api/washassist/events` | Activity log |
-| POST | `/api/washassist/webhook` | Future WashAssist hook |
-| POST | `/api/washassist/simulate` | Same events, marked as simulation |
-| POST | `/api/demo/reset` | Restore sample data |
+| POST | `/api/washassist/webhook` | WashAssist hook, looked up by plate |
 
 Webhook body:
 

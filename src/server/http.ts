@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { ApiError } from "./errors";
+import { applyViewerCookie, resolveViewer } from "./viewer";
 
 export function ok(data: unknown, status = 200) {
   return NextResponse.json(data, { status });
@@ -27,4 +28,9 @@ export async function handle(fn: () => Promise<unknown>, status = 200) {
     console.error(error);
     return NextResponse.json({ error: "INTERNAL" }, { status: 500 });
   }
+}
+
+export async function withViewer(request: Request, fn: (owner: string) => Promise<unknown>, status = 200) {
+  const viewer = await resolveViewer(request);
+  return applyViewerCookie(await handle(() => fn(viewer.owner), status), viewer.cookie);
 }

@@ -66,10 +66,6 @@ export function HomePanel({
         </div>
       )}
 
-      {customer.slug === "guest-jordan" && customer.enrolled ? (
-        <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950">{t(lang, "demoEnrolledNote")}</p>
-      ) : null}
-
       {customer.freeWashCode ? (
         <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-wu-green bg-emerald-50 p-3" data-testid="free-wash-code">
           <div>

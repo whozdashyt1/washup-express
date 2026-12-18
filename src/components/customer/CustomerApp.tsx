@@ -7,7 +7,8 @@ import { formatLocation } from "@/lib/copy";
 import { errorText, headerCap, headerTier, t } from "@/lib/i18n";
 import type { OfferSpec } from "@/lib/retention";
 import type { CustomerDTO } from "@/lib/types";
-import { DemoBar } from "../DemoBar";
+import { SiteHeader } from "../SiteHeader";
+import { AuthPanel } from "./AuthPanel";
 import { WashMark } from "../Logo";
 import { usePrefs } from "../usePrefs";
 import { AccountPanel } from "./AccountPanel";
@@ -26,7 +27,7 @@ type CancelState = {
 };
 
 export function CustomerApp() {
-  const { lang, setLang, slug, setSlug, ready } = usePrefs();
+  const { lang, setLang, ready } = usePrefs();
   const [tab, setTab] = useState<Tab>("home");
   const [customer, setCustomer] = useState<CustomerDTO | null>(null);
   const [error, setError] = useState("");
@@ -38,6 +39,7 @@ export function CustomerApp() {
   const [scent, setScent] = useState<Scent>("Cherry Scent");
   const [checkout, setCheckout] = useState<DetailId | null>(null);
   const [cancel, setCancel] = useState<CancelState | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const epoch = useRef(0);
   const syncedSlug = useRef<string | null>(null);
 
@@ -46,18 +48,19 @@ export function CustomerApp() {
     let stop = false;
     const load = () => {
       const ticket = epoch.current;
-      api<{ customer: CustomerDTO }>(`/api/customers/${slug}`)
+      api<{ customer: CustomerDTO | null }>("/api/me")
         .then((data) => {
           if (!stop && ticket === epoch.current) {
             setCustomer(data.customer);
+            setLoaded(true);
             setError("");
           }
         })
         .catch((reason: unknown) => {
           if (stop || ticket !== epoch.current) return;
           const code = reason instanceof RequestError ? reason.code : "REQUEST_FAILED";
-          if (code === "NOT_FOUND") setSlug("express-sarah");
-          else setError(errorText(lang, code));
+          setLoaded(true);
+          setError(errorText(lang, code));
         });
     };
     load();
@@ -66,7 +69,7 @@ export function CustomerApp() {
       stop = true;
       clearInterval(timer);
     };
-  }, [ready, slug, lang, setSlug]);
+  }, [ready, lang]);
 
   useEffect(() => {
     if (!customer || syncedSlug.current === customer.slug) return;
@@ -112,7 +115,7 @@ export function CustomerApp() {
 
   async function enroll(phone: string, plate: string) {
     await mutate(() =>
-      api<{ customer: CustomerDTO }>(`/api/customers/${slug}/enroll`, {
+      api<{ customer: CustomerDTO }>(`/api/me/enroll`, {
         method: "POST",
         body: JSON.stringify({ phone, plate }),
       }),
@@ -121,7 +124,7 @@ export function CustomerApp() {
 
   async function order(body: Record<string, unknown>) {
     await mutate(() =>
-      api<{ customer: CustomerDTO }>(`/api/customers/${slug}/orders`, {
+      api<{ customer: CustomerDTO }>(`/api/me/orders`, {
         method: "POST",
         body: JSON.stringify({ ...profile(), ...body }),
       }),
@@ -144,7 +147,7 @@ export function CustomerApp() {
 
   async function redeem(rewardId: string) {
     await mutate(() =>
-      api<{ customer: CustomerDTO }>(`/api/customers/${slug}/redemptions`, {
+      api<{ customer: CustomerDTO }>(`/api/me/redemptions`, {
         method: "POST",
         body: JSON.stringify({ rewardId }),
       }),
@@ -153,7 +156,7 @@ export function CustomerApp() {
 
   async function startCancel(reason: SaveReason) {
     const result = await mutate(() =>
-      api<{ customer: CustomerDTO; sessionId: string; offers: OfferSpec[]; step: "offer" }>(`/api/customers/${slug}/retention`, {
+      api<{ customer: CustomerDTO; sessionId: string; offers: OfferSpec[]; step: "offer" }>(`/api/me/retention`, {
         method: "POST",
         body: JSON.stringify({ action: "start", reason }),
       }),
@@ -167,7 +170,7 @@ export function CustomerApp() {
     if (!cancel?.sessionId) return;
     const result = await mutate(() =>
       api<{ customer: CustomerDTO; step: "offer" | "final"; offerIndex: number; offers: OfferSpec[]; sessionId: string }>(
-        `/api/customers/${slug}/retention`,
+        `/api/me/retention`,
         { method: "POST", body: JSON.stringify({ action: "decline", sessionId: cancel.sessionId }) },
       ),
     );
@@ -179,7 +182,7 @@ export function CustomerApp() {
   async function acceptOffer(newPlate?: string) {
     if (!cancel?.sessionId) return;
     await mutate(() =>
-      api<{ customer: CustomerDTO }>(`/api/customers/${slug}/retention`, {
+      api<{ customer: CustomerDTO }>(`/api/me/retention`, {
         method: "POST",
         body: JSON.stringify({ action: "accept", sessionId: cancel.sessionId, newPlate: newPlate || undefined }),
       }),
@@ -190,7 +193,7 @@ export function CustomerApp() {
   async function confirmCancel() {
     if (!cancel?.sessionId) return;
     await mutate(() =>
-      api<{ customer: CustomerDTO }>(`/api/customers/${slug}/retention`, {
+      api<{ customer: CustomerDTO }>(`/api/me/retention`, {
         method: "POST",
         body: JSON.stringify({ action: "confirm-cancel", sessionId: cancel.sessionId }),
       }),
@@ -204,7 +207,7 @@ export function CustomerApp() {
 
   return (
     <div className="min-h-dvh" data-testid="customer-app">
-      <DemoBar lang={lang} slug={slug} onLang={setLang} onSlug={setSlug} />
+      <SiteHeader lang={lang} onLang={setLang} />
       <main className="mx-auto w-full max-w-[460px] md:px-3 md:py-6">
         <section className="flex flex-col bg-slate-50 md:h-[min(740px,calc(100dvh-8.5rem))] md:overflow-hidden md:rounded-[36px] md:border-[8px] md:border-slate-900 md:shadow-phone">
           <header className="flex items-center justify-between bg-wu-navy px-4 pb-3 pt-3 text-white md:rounded-t-[24px]">
@@ -226,6 +229,20 @@ export function CustomerApp() {
               <div className="text-xs text-sky-200" data-testid="header-cap">
                 {customer ? headerCap(lang, customer.tier, customer.enrolled, customer.dailyVisitAwarded) : ""}
               </div>
+              {customer ? (
+                <button
+                  type="button"
+                  className="mt-1 text-[11px] font-bold text-sky-200 underline"
+                  onClick={() => {
+                    void api("/api/auth/signout", { method: "POST" }).then(() => {
+                      setCustomer(null);
+                      setTab("home");
+                    });
+                  }}
+                >
+                  {lang === "es" ? "Salir" : "Sign out"}
+                </button>
+              ) : null}
             </div>
           </header>
 
@@ -235,8 +252,10 @@ export function CustomerApp() {
                 {error}
               </p>
             ) : null}
-            {!customer || customer.slug !== slug ? (
+            {!loaded ? (
               <p className="py-16 text-center text-sm font-semibold text-slate-500">{t(lang, "loading")}</p>
+            ) : !customer ? (
+              <AuthPanel lang={lang} busy={busy} onSignedIn={(next) => { setCustomer(next); setError(""); }} />
             ) : (
               <>
                 {tab === "home" ? <HomePanel customer={customer} lang={lang} busy={busy} onEnroll={enroll} onTab={setTab} /> : null}

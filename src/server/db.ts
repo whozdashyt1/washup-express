@@ -1,11 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+
+type PGliteDb = {
+  query<T>(text: string, params?: unknown[]): Promise<{ rows: T[] }>;
+  exec(text: string): Promise<unknown>;
+  transaction<T>(fn: (tx: PGliteDb) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+};
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
-const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<PGlite> };
+const cache = globalThis as unknown as { dbPool?: pg.Pool; dbReady?: Promise<void>; dbLocal?: Promise<PGliteDb> };
 
 export type QueryFn = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
 
@@ -15,8 +21,8 @@ export function newId(): string {
 
 export async function sql<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
   if (databaseUrl !== "") {
-    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    return (await cache.dbPool.query(text, params)).rows as T[];
+    await postgres();
+    return (await cache.dbPool!.query(text, params)).rows as T[];
   }
   const building = process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
   if (published && !building) {
@@ -28,8 +34,8 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
 
 export async function withTransaction<T>(fn: (query: QueryFn) => Promise<T>): Promise<T> {
   if (databaseUrl !== "") {
-    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    const client = await cache.dbPool.connect();
+    await postgres();
+    const client = await cache.dbPool!.connect();
     try {
       await client.query("begin");
       const result = await fn(async (text, params = []) => (await client.query(text, params)).rows);
@@ -48,7 +54,60 @@ export async function withTransaction<T>(fn: (query: QueryFn) => Promise<T>): Pr
   );
 }
 
-async function local(): Promise<PGlite> {
+async function postgres(): Promise<void> {
+  cache.dbPool ??= new pg.Pool(poolConfig(databaseUrl));
+  cache.dbReady ??= applyPostgresMigrations(cache.dbPool).catch((error: unknown) => {
+    cache.dbReady = undefined;
+    throw error;
+  });
+  await cache.dbReady;
+}
+
+async function applyPostgresMigrations(pool: pg.Pool): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query("set lock_timeout = '60s'");
+    await client.query("select pg_advisory_lock(7272741)");
+    await client.query(
+      "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
+    );
+    const done = new Set((await client.query("select name from schema_migrations")).rows.map((row) => String(row.name)));
+    const files = (await readdir("migrations").catch(() => [])).filter((file) => file.endsWith(".sql")).sort();
+    for (const file of files.filter((name) => !done.has(name))) {
+      await client.query("begin");
+      try {
+        await client.query(await readFile(`migrations/${file}`, "utf8"));
+        await client.query("insert into schema_migrations (name) values ($1)", [file]);
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
+    }
+  } finally {
+    await client.query("select pg_advisory_unlock(7272741)").catch(() => undefined);
+    client.release();
+  }
+}
+
+function poolConfig(connectionString: string): pg.PoolConfig {
+  let hostname = "";
+  try {
+    hostname = new URL(connectionString.replace(/^postgres(?:ql)?:\/\//, "http://")).hostname;
+  } catch {
+    hostname = "";
+  }
+  const localHost = hostname === "" || hostname === "localhost" || hostname === "127.0.0.1";
+  const sslMode = /(?:\?|&)sslmode=([^&]+)/.exec(connectionString)?.[1];
+  const useSsl = sslMode !== undefined ? sslMode !== "disable" : !localHost;
+  return {
+    connectionString,
+    max: 5,
+    ssl: useSsl ? { rejectUnauthorized: sslMode === "verify-full" || sslMode === "verify-ca" } : undefined,
+  };
+}
+
+async function local(): Promise<PGliteDb> {
   cache.dbLocal ??= startLocal().catch((error: unknown) => {
     cache.dbLocal = undefined;
     throw error;
@@ -56,7 +115,8 @@ async function local(): Promise<PGlite> {
   return cache.dbLocal;
 }
 
-async function startLocal(): Promise<PGlite> {
+async function startLocal(): Promise<PGliteDb> {
+  const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite(process.env.NODE_ENV === "development" ? ".pglite" : undefined);
   try {
     await db.exec("create table if not exists schema_migrations (name text primary key)");
@@ -69,7 +129,7 @@ async function startLocal(): Promise<PGlite> {
         await tx.query("insert into schema_migrations (name) values ($1)", [file]);
       });
     }
-    return db;
+    return db as unknown as PGliteDb;
   } catch (error) {
     await db.close().catch(() => undefined);
     throw error;

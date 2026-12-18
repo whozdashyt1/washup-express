@@ -2,7 +2,6 @@ import { randomInt } from "node:crypto";
 import { SIGNUP_BONUS_POINTS, type Scent } from "@/lib/constants";
 import { newId, sql, withTransaction, type QueryFn } from "./db";
 import { ApiError } from "./errors";
-import { ensureDemo } from "./seed";
 import { serializeCustomer, summarizeCustomer, type Row } from "./serialize";
 
 const SLUG_ORDER = ["guest-jordan", "rewards-alex", "express-sarah"];
@@ -70,8 +69,7 @@ export async function logEvent(input: {
 }
 
 export async function ownedCustomer(owner: string, persona: string) {
-  await ensureDemo(owner);
-  const rows = await sql<Row>("select * from customers where owner_sub = $1 and persona = $2", [owner, persona]);
+  const rows = await sql<Row>("select * from customers where owner_sub = $1 and persona = $2 and is_sample = false", [owner, persona]);
   return rows[0] ?? null;
 }
 
@@ -95,8 +93,7 @@ export async function getCustomer(owner: string, persona: string) {
 }
 
 export async function listCustomers(owner: string) {
-  await ensureDemo(owner);
-  const customers = await sql<Row>("select * from customers where owner_sub = $1", [owner]);
+  const customers = await sql<Row>("select * from customers where owner_sub = $1 and is_sample = false", [owner]);
   const saves = await sql<Row>(
     `select a.* from annual_save_usages a join customers c on c.id = a.customer_id where c.owner_sub = $1`,
     [owner],

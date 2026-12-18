@@ -1,0 +1,25 @@
+import { z } from "zod";
+import { signup, applySessionCookie } from "@/server/session";
+import { handle, ok, readJson } from "@/server/http";
+
+export const dynamic = "force-dynamic";
+
+const schema = z.object({
+  name: z.string().min(2).max(80),
+  phone: z.string().max(20).optional().default(""),
+  email: z.string().max(120).optional().default(""),
+  plate: z.string().max(12).optional().default(""),
+  planId: z.string().min(1),
+});
+
+export async function POST(request: Request) {
+  try {
+    const body = schema.parse(await readJson(request));
+    const result = await signup(body);
+    return applySessionCookie(ok({ customer: result.customer }), request, result.token);
+  } catch (error) {
+    return handle(async () => {
+      throw error;
+    });
+  }
+}

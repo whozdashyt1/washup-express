@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { type Lang, type TicketKind, type TicketStatus } from "@/lib/constants";
 import { api, RequestError } from "@/lib/api";
 import { formatLocation, formatTicketTitle, staffStatus, timeAgo } from "@/lib/copy";
 import { errorText, t } from "@/lib/i18n";
-import type { CustomerSummary, StaffDTO, TicketDTO, WashEventDTO } from "@/lib/types";
-import { DemoBar } from "../DemoBar";
+import type { StaffDTO, TicketDTO, WashEventDTO } from "@/lib/types";
+import { SiteHeader } from "../SiteHeader";
 import { usePrefs } from "../usePrefs";
 
 const STATUSES = ["ALL", "NEW", "IN_PROGRESS", "DONE"] as const;
@@ -20,12 +20,12 @@ function kindClass(kind: TicketKind): string {
 }
 
 export function StaffConsole() {
-  const { lang, setLang, slug, setSlug, ready } = usePrefs();
+  const { lang, setLang, ready } = usePrefs();
+  const [plate, setPlate] = useState("");
   const [tickets, setTickets] = useState<TicketDTO[]>([]);
   const [openCount, setOpenCount] = useState(0);
   const [events, setEvents] = useState<WashEventDTO[]>([]);
   const [staff, setStaff] = useState<StaffDTO[]>([]);
-  const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("ALL");
   const [kind, setKind] = useState<(typeof KINDS)[number]>("ALL");
   const [choices, setChoices] = useState<Record<string, string>>({});
@@ -48,16 +48,14 @@ export function StaffConsole() {
         const params = new URLSearchParams();
         if (status !== "ALL") params.set("status", status);
         if (kind !== "ALL") params.set("kind", kind);
-        const [queue, feed, people] = await Promise.all([
+        const [queue, feed] = await Promise.all([
           api<{ tickets: TicketDTO[]; openCount: number }>(`/api/tickets?${params.toString()}`),
           api<{ events: WashEventDTO[] }>("/api/washassist/events"),
-          api<{ customers: CustomerSummary[] }>("/api/customers"),
         ]);
         if (stop) return;
         setTickets(queue.tickets);
         setOpenCount(queue.openCount);
         setEvents(feed.events);
-        setCustomers(people.customers);
         setUpdatedAt(new Date());
       } catch {
         if (!stop) setError(t(lang, "errGeneric"));
@@ -71,15 +69,8 @@ export function StaffConsole() {
     };
   }, [ready, status, kind, lang]);
 
-  const selected = customers.find((customer) => customer.slug === slug) ?? customers[0];
   const carlosId = staff.find((member) => member.name === "Carlos")?.id ?? staff[0]?.id ?? "";
-
-  const rule = useMemo(() => {
-    if (!selected) return "";
-    if (selected.tier === "EXPRESS") return t(lang, "ruleExpress");
-    if (selected.tier === "REWARDS" || selected.enrolled) return t(lang, "ruleRewards");
-    return t(lang, "ruleGuest");
-  }, [selected, lang]);
+  const rule = t(lang, "ruleExpress");
 
   async function patchTicket(publicId: string, body: { status?: "IN_PROGRESS" | "DONE"; assigneeId?: string }) {
     setBusyId(publicId);
@@ -108,6 +99,13 @@ export function StaffConsole() {
     setTickets((current) => current.filter((ticket) => ticket.status !== "DONE"));
   }
 
+  async function startFresh() {
+    if (!window.confirm(lang === "es" ? "¿Archivar todos los pedidos abiertos?" : "Archive every open order so the queue starts fresh?")) return;
+    await api("/api/tickets/start-fresh", { method: "POST" });
+    setTickets([]);
+    setOpenCount(0);
+  }
+
   async function simulate(type: "visit" | "renewal" | "referral") {
     setBusyId(type);
     setError("");
@@ -115,15 +113,11 @@ export function StaffConsole() {
     try {
       const result = await api<{ message: string }>("/api/washassist/webhook", {
         method: "POST",
-        body: JSON.stringify({ type, customerSlug: slug }),
+        body: JSON.stringify({ type, plate: plate.trim().toUpperCase() }),
       });
       setNotice(result.message);
-      const [feed, people] = await Promise.all([
-        api<{ events: WashEventDTO[] }>("/api/washassist/events"),
-        api<{ customers: CustomerSummary[] }>("/api/customers"),
-      ]);
+      const feed = await api<{ events: WashEventDTO[] }>("/api/washassist/events");
       setEvents(feed.events);
-      setCustomers(people.customers);
     } catch (reason) {
       const code = reason instanceof RequestError ? reason.code : "REQUEST_FAILED";
       if (type === "referral" && code === "ENROLL_REQUIRED") setError(t(lang, "errEnrollReferral"));
@@ -141,7 +135,7 @@ export function StaffConsole() {
 
   return (
     <div className="min-h-dvh" data-testid="staff-console">
-      <DemoBar lang={lang} slug={slug} onLang={setLang} onSlug={setSlug} />
+      <SiteHeader lang={lang} onLang={setLang} />
       <main className="mx-auto grid max-w-6xl gap-4 px-3 py-4 lg:grid-cols-5 sm:px-5">
         <section className="space-y-3 lg:col-span-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -161,6 +155,9 @@ export function StaffConsole() {
                 </span>
                 <button type="button" className="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold" onClick={clearDone} data-testid="clear-done">
                   {t(lang, "clearDone")}
+                </button>
+                <button type="button" className="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold" onClick={startFresh} data-testid="start-fresh">
+                  {lang === "es" ? "Empezar de cero" : "Start fresh"}
                 </button>
               </div>
             </div>
@@ -258,18 +255,18 @@ export function StaffConsole() {
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="text-sm font-extrabold">{t(lang, "simulator")}</h2>
             <p className="mt-1 text-xs text-slate-500">{t(lang, "webhookNote")}</p>
-            <p className="mt-2 text-xs font-semibold text-slate-700">
-              {t(lang, "viewing")}: {selected?.name ?? slug}
-              {selected ? ` · ${selected.points.toLocaleString()} pts` : ""}
-            </p>
+            <label className="mt-3 block text-xs font-semibold text-slate-700">
+              {lang === "es" ? "Placa del cliente" : "Customer plate"}
+              <input className="field mt-1 uppercase" value={plate} onChange={(event) => setPlate(event.target.value)} placeholder="TX-WUP8405" data-testid="sim-plate" />
+            </label>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn-blue text-xs" disabled={busyId === "visit"} onClick={() => simulate("visit")} data-testid="sim-visit">
+              <button type="button" className="btn-blue text-xs" disabled={busyId === "visit" || plate.trim().length < 2} onClick={() => simulate("visit")} data-testid="sim-visit">
                 {t(lang, "tunnel")}
               </button>
-              <button type="button" className="btn-green text-xs" disabled={busyId === "renewal"} onClick={() => simulate("renewal")} data-testid="sim-renewal">
+              <button type="button" className="btn-green text-xs" disabled={busyId === "renewal" || plate.trim().length < 2} onClick={() => simulate("renewal")} data-testid="sim-renewal">
                 {t(lang, "renewal")}
               </button>
-              <button type="button" className="btn-ghost text-xs" disabled={busyId === "referral"} onClick={() => simulate("referral")} data-testid="sim-referral">
+              <button type="button" className="btn-ghost text-xs" disabled={busyId === "referral" || plate.trim().length < 2} onClick={() => simulate("referral")} data-testid="sim-referral">
                 {t(lang, "referral")}
               </button>
             </div>
@@ -289,7 +286,7 @@ export function StaffConsole() {
                   {(["50", "30", "15"] as const).map((key, index) => (
                     <span key={key}>
                       {index > 0 ? " • " : ""}
-                      {key}% Off: <strong>{selected?.annualOffers[key].used ? t(lang, "locked") : t(lang, "ready")}</strong>
+                      {key}% Off
                     </span>
                   ))}
                 </p>

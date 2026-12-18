@@ -111,7 +111,7 @@ describe("orders and dispatch", () => {
       selectedBay: 4,
       fragranceScent: "Cherry Scent",
     });
-    const queue = await listTickets(OWNER, { kind: "supply" });
+    const queue = await listTickets({ kind: "supply" });
     const ticket = queue.tickets.find((item) => item.publicId === supply.publicId);
     expect(ticket?.locationParams.bay).toBe("4");
     expect(ticket?.titleParams.scent).toBe("Cherry Scent");
@@ -137,14 +137,14 @@ describe("orders and dispatch", () => {
     const staff = await sql<{ id: string; name: string }>("select id, name from staff_members where name = $1", ["Carlos"]);
     const carlos = staff[0];
     expect(carlos).toBeTruthy();
-    await expect(updateTicket(OWNER, created.publicId, { status: "DONE" })).rejects.toMatchObject({ code: "INVALID_TRANSITION" });
-    const claimed = await updateTicket(OWNER, created.publicId, { status: "IN_PROGRESS", assigneeId: carlos.id });
+    await expect(updateTicket(created.publicId, { status: "DONE" })).rejects.toMatchObject({ code: "INVALID_TRANSITION" });
+    const claimed = await updateTicket(created.publicId, { status: "IN_PROGRESS", assigneeId: carlos.id });
     expect(claimed.status).toBe("IN_PROGRESS");
     expect(claimed.assignee?.name).toBe("Carlos");
-    const done = await updateTicket(OWNER, created.publicId, { status: "DONE" });
+    const done = await updateTicket(created.publicId, { status: "DONE" });
     expect(done.status).toBe("DONE");
-    await clearDoneTickets(OWNER);
-    const queue = await listTickets(OWNER, {});
+    await clearDoneTickets();
+    const queue = await listTickets({});
     expect(queue.tickets.some((ticket) => ticket.publicId === created.publicId)).toBe(false);
     const stored = await sql<{ archived: boolean }>("select archived from tickets where public_id = $1", [`${OWNER}:${created.publicId}`]);
     expect(stored[0]?.archived).toBe(true);

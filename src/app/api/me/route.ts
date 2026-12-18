@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { SCENTS } from "@/lib/constants";
+import { updateProfile } from "@/server/customers";
+import { ApiError } from "@/server/errors";
+import { handle, ok, readJson } from "@/server/http";
+import { currentCustomer, sessionRow } from "@/server/session";
+
+export const dynamic = "force-dynamic";
+
+const patchSchema = z.object({
+  isParked: z.boolean().optional(),
+  selectedBay: z.number().int().min(1).max(12).optional(),
+  vehicleMake: z.string().max(80).optional(),
+  vehicleColor: z.string().max(40).optional(),
+  fragranceScent: z.enum(SCENTS).optional(),
+});
+
+export async function GET(request: Request) {
+  const customer = await currentCustomer(request);
+  return ok({ customer });
+}
+
+export function PATCH(request: Request) {
+  return handle(async () => {
+    const row = await sessionRow(request);
+    if (!row) throw new ApiError(401, "NOT_SIGNED_IN");
+    const body = patchSchema.parse(await readJson(request));
+    return { customer: await updateProfile(String(row.owner_sub), String(row.persona || "self"), body) };
+  });
+}

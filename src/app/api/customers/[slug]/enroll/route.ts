@@ -1,7 +1,6 @@
-import { requireIdentity } from "../../../../../../cursor/identity";
 import { z } from "zod";
 import { enrollCustomer } from "@/server/customers";
-import { handle, readJson } from "@/server/http";
+import { readJson, withViewer } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +11,10 @@ const schema = z.object({
 
 type Ctx = { params: Promise<{ slug: string }> };
 
-export async function POST(request: Request, ctx: Ctx) {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
-  return handle(async () => {
+export function POST(request: Request, ctx: Ctx) {
+  return withViewer(request, async (owner) => {
     const { slug } = await ctx.params;
     const body = schema.parse(await readJson(request));
-    return { customer: await enrollCustomer(identity.sub, slug, body) };
+    return { customer: await enrollCustomer(owner, slug, body) };
   });
 }
