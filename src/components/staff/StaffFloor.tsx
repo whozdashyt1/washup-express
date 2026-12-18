@@ -180,15 +180,16 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="manager-panel">
           <h2 className="text-sm font-extrabold">{es ? "Equipo" : "Team"}</h2>
           <p className="mt-1 text-xs text-slate-500">
-            {es ? "Asigna un código personal para que cada persona pueda fichar." : "Set a personal code so each person can clock in."}
+            {es ? "Asigna un código personal de 12 caracteres o más para que cada persona pueda fichar." : "Set a personal code of at least 12 characters so each person can clock in."}
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
             <input className="field" placeholder={es ? "Nombre" : "Name"} value={name} onChange={(event) => setName(event.target.value)} data-testid="staff-name" />
             <input className="field" placeholder={es ? "Puesto" : "Role"} value={role} onChange={(event) => setRole(event.target.value)} />
-            <input className="field" placeholder={es ? "Código (4+)" : "Code (4+)"} value={code} onChange={(event) => setCode(event.target.value)} data-testid="staff-code" />
+            <input className="field" placeholder={es ? "Código (12+)" : "Code (12+)"} value={code} onChange={(event) => setCode(event.target.value)} data-testid="staff-code" />
             <button
               type="button"
               className="btn-blue text-xs"
+              disabled={name.trim().length < 2 || code.trim().length < 12}
               onClick={() => {
                 void api("/api/staff/manage", { method: "POST", body: JSON.stringify({ name, role, code }) }).then(() => {
                   setName("");

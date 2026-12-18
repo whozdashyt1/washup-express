@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { simulateReferral, simulateRenewal, simulateVisit } from "@/server/loyalty";
 import { readJson } from "@/server/http";
-import { withFloor } from "@/server/staffAuth";
+import { withStaff } from "@/server/staffAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ const schema = z.object({
 });
 
 export function POST(request: Request) {
-  return withFloor(request, async () => {
+  return withStaff(request, async () => {
     const body = schema.parse(await readJson(request));
     const input = { plate: body.plate, source: "simulation" };
     if (body.type === "visit") return simulateVisit(input);

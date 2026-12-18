@@ -160,6 +160,7 @@ export function StaffConsole() {
   function gateMessage(code: string, wrong: string): string {
     if (code === "TOO_MANY_ATTEMPTS") return lang === "es" ? "Demasiados intentos. Espera unos minutos." : "Too many attempts. Wait a few minutes and try again.";
     if (code === "BOOTH_UNCONFIGURED") return lang === "es" ? "El código del puesto todavía no está en App Secrets." : "Booth code isn't configured in App Secrets yet";
+    if (code === "NEED_CODE") return lang === "es" ? "El código personal necesita 12 caracteres o más. Pide uno nuevo en gerencia." : "Personal codes need at least 12 characters. Ask the manager for a new one.";
     return wrong;
   }
 
@@ -216,7 +217,7 @@ export function StaffConsole() {
                 {showPin ? (lang === "es" ? "Ocultar" : "Hide") : lang === "es" ? "Ver" : "Show"}
               </button>
             </div>
-            <button type="submit" className="btn-blue mt-3 w-full" disabled={!checked || busyId === "clock" || pin.trim().length < 4} data-testid="clock-in">
+            <button type="submit" className="btn-blue mt-3 w-full" disabled={!checked || busyId === "clock" || pin.trim().length < 12} data-testid="clock-in">
               {lang === "es" ? "Fichar entrada" : "Clock in"}
             </button>
           </form>
@@ -371,18 +372,23 @@ export function StaffConsole() {
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="text-sm font-extrabold">{t(lang, "simulator")}</h2>
             <p className="mt-1 text-xs text-slate-500">{t(lang, "webhookNote")}</p>
+            {unlocked ? null : (
+              <p className="mt-2 text-xs font-semibold text-slate-600">
+                {lang === "es" ? "Abre gerencia para registrar visitas y puntos." : "Open the manager booth to record visits and points."}
+              </p>
+            )}
             <label className="mt-3 block text-xs font-semibold text-slate-700">
               {lang === "es" ? "Placa del cliente" : "Customer plate"}
               <input className="field mt-1 uppercase" value={plate} onChange={(event) => setPlate(event.target.value)} placeholder="TX-WUP8405" data-testid="sim-plate" />
             </label>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn-blue text-xs" disabled={busyId === "visit" || plate.trim().length < 2} onClick={() => simulate("visit")} data-testid="sim-visit">
+              <button type="button" className="btn-blue text-xs" disabled={!unlocked || busyId === "visit" || plate.trim().length < 2} onClick={() => simulate("visit")} data-testid="sim-visit">
                 {t(lang, "tunnel")}
               </button>
-              <button type="button" className="btn-green text-xs" disabled={busyId === "renewal" || plate.trim().length < 2} onClick={() => simulate("renewal")} data-testid="sim-renewal">
+              <button type="button" className="btn-green text-xs" disabled={!unlocked || busyId === "renewal" || plate.trim().length < 2} onClick={() => simulate("renewal")} data-testid="sim-renewal">
                 {t(lang, "renewal")}
               </button>
-              <button type="button" className="btn-ghost text-xs" disabled={busyId === "referral" || plate.trim().length < 2} onClick={() => simulate("referral")} data-testid="sim-referral">
+              <button type="button" className="btn-ghost text-xs" disabled={!unlocked || busyId === "referral" || plate.trim().length < 2} onClick={() => simulate("referral")} data-testid="sim-referral">
                 {t(lang, "referral")}
               </button>
             </div>

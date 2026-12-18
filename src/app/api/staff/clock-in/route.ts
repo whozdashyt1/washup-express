@@ -12,6 +12,7 @@ const schema = z.object({ code: z.string().trim().min(1).max(80) });
 export async function POST(request: Request) {
   try {
     const body = schema.parse(await readJson(request));
+    if (body.code.length < 12) throw new ApiError(400, "NEED_CODE");
     const secret = boothToken();
     if (!secret) throw new ApiError(503, "BOOTH_UNCONFIGURED");
     const staff = await findStaffByCode(body.code);
