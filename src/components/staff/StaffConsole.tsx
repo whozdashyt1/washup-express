@@ -159,7 +159,7 @@ export function StaffConsole() {
 
   function gateMessage(code: string, wrong: string): string {
     if (code === "TOO_MANY_ATTEMPTS") return lang === "es" ? "Demasiados intentos. Espera unos minutos." : "Too many attempts. Wait a few minutes and try again.";
-    if (code === "BOOTH_UNCONFIGURED") return lang === "es" ? "El código del puesto necesita 16 caracteres o más en App Secrets." : "The booth code needs at least 16 characters in App Secrets.";
+    if (code === "BOOTH_UNCONFIGURED") return lang === "es" ? "El código del puesto no está listo en App Secrets. Necesita 16 caracteres o más." : "The booth code isn't ready in App Secrets yet. It needs at least 16 characters.";
     if (code === "NEED_CODE") return lang === "es" ? "El código personal necesita 12 caracteres o más. Pide uno nuevo en gerencia." : "Personal codes need at least 12 characters. Ask the manager for a new one.";
     return wrong;
   }
