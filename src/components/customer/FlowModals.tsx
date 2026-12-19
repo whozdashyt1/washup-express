@@ -50,9 +50,13 @@ export function CheckoutModal({
             <div className="flex justify-between gap-3 border-t border-slate-200 pt-1 text-sm"><span className="font-bold">{t(lang, "totalDue")}</span><strong className="text-wu-blue">${price.toFixed(2)}</strong></div>
           </div>
           {!customer.enrolled ? <p className="text-xs text-amber-800">{t(lang, "pointsAfterEnroll")}</p> : null}
-          <p className="text-xs text-slate-600">{t(lang, "payingNote", { where: parked ? t(lang, "whereBay") : t(lang, "whereCar") })}</p>
+          <p className="text-xs text-slate-600">
+            {lang === "es"
+              ? "Esto avisa al equipo. El pago se hace en el portal Micrologic, y los puntos se suman cuando el personal marca el servicio como terminado."
+              : "This alerts the team. Payment is completed in the Micrologic portal, and points are added after staff marks the service done."}
+          </p>
           <button type="button" className="btn-green w-full" disabled={busy} onClick={onPay} data-testid="pay-detail">
-            {t(lang, "payAlert", { amount: price.toFixed(2) })}
+            {lang === "es" ? "Pedir este servicio" : "Request this service"}
           </button>
         </div>
       </div>

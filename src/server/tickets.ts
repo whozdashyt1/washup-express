@@ -1,5 +1,5 @@
-import type { TicketStatus } from "@/lib/constants";
-import { sql } from "./db";
+import { detailById, pointsForSpend, type TicketStatus } from "@/lib/constants";
+import { newId, sql } from "./db";
 import { ApiError } from "./errors";
 import { logEvent, TICKET_SELECT } from "./customers";
 import { serializeTicket, type Row } from "./serialize";
@@ -78,6 +78,34 @@ export async function updateTicket(publicId: string, input: { status?: "IN_PROGR
     });
   }
   if (ticket.status !== status && status === "DONE") {
+    const alreadyPaid = ticket.paid === true || ticket.paid === "t" || ticket.paid === 1;
+    if (String(ticket.kind) === "detail" && !alreadyPaid) {
+      let serviceId = "";
+      try {
+        serviceId = String((JSON.parse(String(ticket.title_params || "{}")) as { service?: string }).service || "");
+      } catch {
+        serviceId = "";
+      }
+      const detail = detailById(serviceId);
+      const customers = await sql<Row>("select id, enrolled, tier from customers where id = $1", [ticket.customer_id]);
+      const customer = customers[0];
+      const enrolled = customer?.enrolled === true || customer?.enrolled === "t" || customer?.enrolled === 1;
+      if (detail && enrolled) {
+        const tier = String(customer.tier) === "EXPRESS" ? "EXPRESS" : "REWARDS";
+        const points = pointsForSpend(detail.price, tier);
+        await sql(`update customers set points = points + $2, updated_at = now() where id = $1`, [customer.id, points]);
+        await sql(
+          `insert into ledger_entries (id, customer_id, label_key, label_params, points) values ($1, $2, 'ledger.detail', $3, $4)`,
+          [
+            newId(),
+            customer.id,
+            JSON.stringify({ service: detail.id, amount: String(detail.price), mult: tier === "EXPRESS" ? "2" : "1" }),
+            points,
+          ],
+        );
+      }
+      await sql(`update tickets set paid = true, updated_at = now() where id = $1 and paid = false`, [ticket.id]);
+    }
     await logEvent({
       type: "ticket",
       owner: String(ticket.owner_sub || ""),

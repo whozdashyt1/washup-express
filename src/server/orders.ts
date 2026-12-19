@@ -1,4 +1,4 @@
-import { detailById, pointsForSpend, rewardById, type AlertId, type DetailId, type Scent, type SupplyId } from "@/lib/constants";
+import { detailById, rewardById, type AlertId, type DetailId, type Scent, type SupplyId } from "@/lib/constants";
 import { loanItem } from "./bays";
 import { formatLocation, formatTicketTitle } from "@/lib/copy";
 import { newId, sql, withTransaction } from "./db";
@@ -83,28 +83,12 @@ export async function placeOrder(
     titleKey = "ticket.detail";
     titleParams = { service: detail.id };
     priceLabel = `$${detail.price.toFixed(2)}`;
-    paid = true;
-    if (customer.enrolled === true) {
-      pointsAwarded = pointsForSpend(detail.price, tier === "EXPRESS" ? "EXPRESS" : "REWARDS");
-    }
+    paid = false;
   }
 
   const label = customerLabel({ name: text(customer, "name"), tier, plate: text(customer, "plate") });
   let visibleId = "";
   const ticket = await withTransaction(async (query) => {
-    if (pointsAwarded > 0 && order.type === "detail") {
-      const detail = detailById(order.serviceId)!;
-      await query(`update customers set points = points + $2, updated_at = now() where id = $1`, [customer.id, pointsAwarded]);
-      await query(
-        `insert into ledger_entries (id, customer_id, label_key, label_params, points) values ($1, $2, 'ledger.detail', $3, $4)`,
-        [
-          newId(),
-          customer.id,
-          JSON.stringify({ service: detail.id, amount: String(detail.price), mult: tier === "EXPRESS" ? "2" : "1" }),
-          pointsAwarded,
-        ],
-      );
-    }
     const publicId = await nextPublicId(query, owner, "T");
     visibleId = publicId;
     const rows = await query<Row>(

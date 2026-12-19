@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { PLANS, SIGNUP_BONUS_POINTS } from "@/lib/constants";
+import { SIGNUP_BONUS_POINTS } from "@/lib/constants";
 import { newId, sql } from "./db";
 import { ApiError } from "./errors";
 import { code, getCustomer } from "./customers";
@@ -101,12 +101,10 @@ export async function signup(input: {
     throw new ApiError(400, "NEED_CONTACT");
   }
 
-  const express = PLANS.find((plan) => plan.id === input.planId);
-  const rewards = input.planId === "rewards" || !express;
   const id = newId();
   const owner = `acct:${id}`;
-  const planName = express ? (express.id === "ultimate" ? "Ultimate WashUp" : express.id === "deluxe" ? "Deluxe Detail" : express.id === "shine" ? "Shine & Go" : "Quick Splash") : "";
-  const freeWashCode = rewards ? code("FREE-QS") : null;
+  const planName = "";
+  const freeWashCode = code("FREE-QS");
   const referral = `WUP-${name.replace(/[^A-Za-z]/g, "").slice(0, 6).toUpperCase() || "MEMBER"}${id.slice(0, 4).toUpperCase()}`;
   const passwordHash = await hashPassword(password);
 
@@ -127,12 +125,12 @@ export async function signup(input: {
       phone,
       email,
       plate,
-      rewards ? "REWARDS" : "EXPRESS",
-      rewards ? SIGNUP_BONUS_POINTS : 0,
-      rewards ? "NONE" : "ACTIVE",
+      "REWARDS",
+      SIGNUP_BONUS_POINTS,
+      "NONE",
       planName,
-      express?.monthlyCents ?? 0,
-      express?.singleCents ?? 0,
+      0,
+      0,
       referral,
       freeWashCode,
       passwordHash,
@@ -140,7 +138,7 @@ export async function signup(input: {
       lastName,
     ],
   );
-  if (rewards) {
+  {
     await sql(`insert into ledger_entries (id, customer_id, label_key, points) values ($1, $2, 'ledger.signup', $3)`, [
       newId(),
       id,

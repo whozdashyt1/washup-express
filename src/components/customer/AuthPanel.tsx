@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PLANS, formatPhone, planPriceLabel, type Lang } from "@/lib/constants";
-import { planName } from "@/lib/copy";
+import { formatPhone, type Lang } from "@/lib/constants";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import type { BayDTO, CustomerDTO, NoticeDTO } from "@/lib/types";
@@ -22,7 +21,6 @@ export function AuthPanel({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [plate, setPlate] = useState("");
-  const [planId, setPlanId] = useState("rewards");
   const [password, setPassword] = useState("");
   const [smsConsent, setSmsConsent] = useState(false);
   const [contact, setContact] = useState("");
@@ -37,7 +35,7 @@ export function AuthPanel({
       const path = mode === "signup" ? "/api/auth/signup" : "/api/auth/signin";
       const body =
         mode === "signup"
-          ? { firstName, lastName, phone, email, plate, planId, password, smsConsent }
+          ? { firstName, lastName, phone, email, plate, planId: "rewards", password, smsConsent }
           : { contact, password };
       const data = await api<{ customer: CustomerDTO; bay?: BayDTO | null; notices?: NoticeDTO[] }>(path, { method: "POST", body: JSON.stringify(body) });
       onSignedIn({ customer: data.customer, bay: data.bay ?? null, notices: data.notices ?? [] });
@@ -90,17 +88,11 @@ export function AuthPanel({
           <input className="field" inputMode="email" placeholder="email@gmail.com" value={email} onChange={(event) => setEmail(event.target.value)} data-testid="signup-email" />
           <input className="field uppercase" maxLength={20} placeholder={es ? "Código de barras o placa (opcional)" : "Barcode or license plate (optional)"} value={plate} onChange={(event) => setPlate(event.target.value.slice(0, 20))} data-testid="signup-plate" />
           <input className="field" type="password" autoComplete="new-password" placeholder={es ? "Contraseña (8+ caracteres)" : "Password (8+ characters)"} value={password} onChange={(event) => setPassword(event.target.value)} data-testid="signup-password" required />
-          <label className="block text-xs font-bold text-slate-600">
-            {es ? "Plan" : "Plan"}
-            <select className="field mt-1" value={planId} onChange={(event) => setPlanId(event.target.value)} data-testid="signup-plan">
-              <option value="rewards">{es ? "WashUp Rewards (gratis, puntos 1x)" : "WashUp Rewards (free, 1x points)"}</option>
-              {PLANS.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {planName(plan.id, lang)} · {planPriceLabel(plan.monthlyCents, plan.singleCents, lang)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <p className="text-[11px] leading-snug text-slate-600">
+            {es
+              ? "La cuenta nueva empieza en WashUp Rewards. Los planes ilimitados se compran en el portal Micrologic."
+              : "A new account starts on WashUp Rewards. Unlimited plans are purchased in the Micrologic portal."}
+          </p>
           <label className="flex items-start gap-2 text-[11px] leading-snug text-slate-600">
             <input className="mt-0.5" type="checkbox" checked={smsConsent} onChange={(event) => setSmsConsent(event.target.checked)} data-testid="signup-sms" required />
             <span>

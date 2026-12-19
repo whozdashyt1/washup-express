@@ -106,15 +106,20 @@ describe("loyalty events", () => {
 });
 
 describe("orders and dispatch", () => {
-  it("creates a paid detail ticket and a bay supply ticket", async () => {
+  it("creates a detail request and awards points only after staff completes it", async () => {
     const detail = await placeOrder(OWNER, "express-sarah", {
       type: "detail",
       serviceId: "rims",
       isParked: true,
       selectedBay: 7,
     });
-    expect(detail.pointsAwarded).toBe(300);
-    expect(detail.customer.points).toBe(1720);
+    expect(detail.pointsAwarded).toBe(0);
+    expect(detail.customer.points).toBe(1420);
+    const staff = await sql<{ id: string }>("select id from staff_members where name = $1", ["Josh"]);
+    await updateTicket(detail.publicId, { status: "IN_PROGRESS", assigneeId: staff[0].id });
+    await updateTicket(detail.publicId, { status: "DONE" });
+    const after = await getCustomer(OWNER, "express-sarah");
+    expect(after?.points).toBe(1720);
     const supply = await placeOrder(OWNER, "express-sarah", {
       type: "supply",
       supplyId: "fragrance",
