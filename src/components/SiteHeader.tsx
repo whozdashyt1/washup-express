@@ -14,12 +14,7 @@ export function SiteHeader({ lang, onLang }: { lang: Lang; onLang: (lang: Lang) 
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <Wordmark />
-          <div className="min-w-0">
-            <div className="truncate text-base font-extrabold tracking-tight text-slate-950">
-              WashUp <span className="text-wu-green">Express</span>
-            </div>
-            <p className="truncate text-xs text-slate-500">{LOCATION}</p>
-          </div>
+          <p className="hidden truncate text-xs text-slate-500 sm:block">{LOCATION}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 text-xs font-bold" role="group" aria-label={t(lang, "langName")}>

@@ -220,9 +220,6 @@ export function CustomerApp() {
             <div className="flex min-w-0 items-center gap-2">
               <WashMark />
               <div className="min-w-0">
-                <div className="text-sm font-black leading-tight tracking-tight">
-                  WashUp <span className="text-wu-green">Express</span>
-                </div>
                 <div className="truncate text-xs text-sky-200" data-testid="header-tier">
                   {customer ? headerTier(lang, customer.tier, customer.enrolled) : t(lang, "loading")}
                 </div>
