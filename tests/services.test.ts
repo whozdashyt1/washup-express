@@ -7,12 +7,29 @@ import { acceptRetention, confirmCancellation, declineRetention, startRetention 
 import { seed } from "@/server/seed";
 import { clearDoneTickets, listTickets, updateTicket } from "@/server/tickets";
 import { ApiError } from "@/server/errors";
+import { boothToken, DEFAULT_BOOTH_CODE, matchBoothCode } from "@/server/staffAuth";
 import { clearAttempt, failAttempt, guardAttempt } from "@/server/throttle";
 
 const OWNER = "user:test";
 
 beforeEach(async () => {
   await seed(OWNER);
+});
+
+describe("booth unlock codes", () => {
+  it("accepts the built-in default booth code", () => {
+    const previous = process.env.WASHUP_BOOTH_TOKEN;
+    delete process.env.WASHUP_BOOTH_TOKEN;
+    expect(boothToken()).toBe(DEFAULT_BOOTH_CODE);
+    expect(matchBoothCode(DEFAULT_BOOTH_CODE)).toBe(DEFAULT_BOOTH_CODE);
+    expect(matchBoothCode("wrong-booth-code")).toBeNull();
+    process.env.WASHUP_BOOTH_TOKEN = "custom-booth-code";
+    expect(matchBoothCode(DEFAULT_BOOTH_CODE)).toBe(DEFAULT_BOOTH_CODE);
+    expect(matchBoothCode("custom-booth-code")).toBe("custom-booth-code");
+    expect(matchBoothCode('"custom-booth-code"')).toBeNull();
+    if (previous === undefined) delete process.env.WASHUP_BOOTH_TOKEN;
+    else process.env.WASHUP_BOOTH_TOKEN = previous;
+  });
 });
 
 describe("sign-in lockout", () => {
