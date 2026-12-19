@@ -7,35 +7,37 @@ const COOKIE = "washup_booth";
 const SHIFT = "washup_shift";
 
 export const BOOTH_CODE_MIN = 16;
-/** Built-in manager code so /staff unlock works without App Secrets. */
-export const DEFAULT_BOOTH_CODE = "washup-manager-01";
 
-function cleanSecret(value: string | undefined | null): string {
-  const trimmed = (value ?? "").trim().replace(/^["']|["']$/g, "").trim();
-  return trimmed.length >= BOOTH_CODE_MIN ? trimmed : "";
+/** Normalize a pasted or stored booth secret without leaking its shape. */
+export function normalizeBoothInput(value: string | undefined | null): string {
+  return (value ?? "")
+    .replace(/^\uFEFF/, "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\r\n\t]+/g, "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .trim();
+}
+
+function configuredBoothSecret(value: string | undefined | null): string {
+  const cleaned = normalizeBoothInput(value);
+  return cleaned.length >= BOOTH_CODE_MIN ? cleaned : "";
 }
 
 export function boothToken(): string {
-  return cleanSecret(process.env.WASHUP_BOOTH_TOKEN) || DEFAULT_BOOTH_CODE;
-}
-
-export function boothSecrets(): string[] {
-  const secrets = [DEFAULT_BOOTH_CODE];
-  const configured = cleanSecret(process.env.WASHUP_BOOTH_TOKEN);
-  if (configured && configured !== DEFAULT_BOOTH_CODE) secrets.unshift(configured);
-  return secrets;
+  return configuredBoothSecret(process.env.WASHUP_BOOTH_TOKEN);
 }
 
 export function matchBoothCode(input: string): string | null {
-  const code = input.trim();
-  for (const secret of boothSecrets()) {
-    if (codesMatch(code, secret)) return secret;
-  }
-  return null;
+  const secret = boothToken();
+  if (!secret) return null;
+  const code = normalizeBoothInput(input);
+  if (!code || !codesMatch(code, secret)) return null;
+  return secret;
 }
 
 export function webhookToken(): string {
-  return cleanSecret(process.env.WASHUP_WEBHOOK_TOKEN);
+  return configuredBoothSecret(process.env.WASHUP_WEBHOOK_TOKEN);
 }
 
 function mac(payload: string, secret: string): string {
@@ -59,10 +61,6 @@ export function staffSessionValid(token: string, secret: string, now = Date.now(
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
-}
-
-function staffSessionValidAny(token: string, now = Date.now()): boolean {
-  return boothSecrets().some((secret) => staffSessionValid(token, secret, now));
 }
 
 export function codesMatch(input: string, expected: string): boolean {
@@ -104,8 +102,9 @@ export function applyBoothCookie(response: Response, request: Request, token: st
 }
 
 export function assertStaff(request: Request): void {
+  const secret = boothToken();
   const token = readCookie(request);
-  if (!token || !staffSessionValidAny(token)) throw new ApiError(401, "STAFF_LOCKED");
+  if (!secret || !token || !staffSessionValid(token, secret)) throw new ApiError(401, "STAFF_LOCKED");
 }
 
 export function withStaff(request: Request, fn: () => Promise<unknown>) {
@@ -137,14 +136,6 @@ export function shiftStaffId(token: string, secret: string, now = Date.now()): s
   return timingSafeEqual(a, b) ? staffId : null;
 }
 
-function shiftStaffIdAny(token: string, now = Date.now()): string | null {
-  for (const secret of boothSecrets()) {
-    const staffId = shiftStaffId(token, secret, now);
-    if (staffId) return staffId;
-  }
-  return null;
-}
-
 export function applyShiftCookie(response: Response, request: Request, token: string | null): Response {
   const secure = secureCookie(request);
   const value = token ?? "";
@@ -157,9 +148,10 @@ export function applyShiftCookie(response: Response, request: Request, token: st
 }
 
 export async function clockedStaffId(request: Request): Promise<string | null> {
+  const secret = boothToken();
   const token = readNamedCookie(request, SHIFT);
-  if (!token) return null;
-  const staffId = shiftStaffIdAny(token);
+  if (!secret || !token) return null;
+  const staffId = shiftStaffId(token, secret);
   if (!staffId) return null;
   const rows = await sql<{ id: string }>(
     "select id from staff_members where id = $1 and active = true and clocked_in_at is not null",
@@ -169,8 +161,10 @@ export async function clockedStaffId(request: Request): Promise<string | null> {
 }
 
 export async function assertFloor(request: Request): Promise<{ manager: boolean; staffId: string | null }> {
+  const secret = boothToken();
+  if (!secret) throw new ApiError(401, "STAFF_LOCKED");
   const booth = readCookie(request);
-  if (booth && staffSessionValidAny(booth)) return { manager: true, staffId: await clockedStaffId(request) };
+  if (booth && staffSessionValid(booth, secret)) return { manager: true, staffId: await clockedStaffId(request) };
   const staffId = await clockedStaffId(request);
   if (!staffId) throw new ApiError(401, "STAFF_LOCKED");
   return { manager: false, staffId };
