@@ -305,7 +305,7 @@ export async function updateStaffMember(id: string, input: { name?: string; role
   const role = input.role !== undefined ? input.role.trim() : text(existing[0], "role");
   const active = input.active !== undefined ? input.active : existing[0].active === true || existing[0].active === "t";
   let hash = text(existing[0], "code_hash");
-  if (input.code !== undefined && input.code.trim()) {
+  if (input.code !== undefined) {
     if (input.code.trim().length < 12) throw new ApiError(400, "NEED_CODE");
     hash = await hashPassword(input.code.trim());
   }

@@ -119,15 +119,27 @@ export function StaffConsole() {
 
   async function clearDone() {
     if (!window.confirm(t(lang, "clearDoneConfirm"))) return;
-    await api("/api/tickets/clear-done", { method: "POST" });
-    setTickets((current) => current.filter((ticket) => ticket.status !== "DONE"));
+    setError("");
+    try {
+      await api("/api/tickets/clear-done", { method: "POST" });
+      setTickets((current) => current.filter((ticket) => ticket.status !== "DONE"));
+    } catch (reason) {
+      const code = reason instanceof RequestError ? reason.code : "REQUEST_FAILED";
+      setError(errorText(lang, code));
+    }
   }
 
   async function startFresh() {
     if (!window.confirm(lang === "es" ? "¿Archivar todos los pedidos abiertos?" : "Archive every open order so the queue starts fresh?")) return;
-    await api("/api/tickets/start-fresh", { method: "POST" });
-    setTickets([]);
-    setOpenCount(0);
+    setError("");
+    try {
+      await api("/api/tickets/start-fresh", { method: "POST" });
+      setTickets([]);
+      setOpenCount(0);
+    } catch (reason) {
+      const code = reason instanceof RequestError ? reason.code : "REQUEST_FAILED";
+      setError(errorText(lang, code));
+    }
   }
 
   async function simulate(type: "visit" | "renewal" | "referral") {
@@ -264,8 +276,9 @@ export function StaffConsole() {
         <section className="space-y-3 lg:col-span-3">
           <StaffFloor
             lang={lang}
+            managerUnlocked={unlocked}
             onClockOut={() => {
-              void api("/api/staff/clock-out", { method: "POST" }).then(() => setShift(null));
+              setShift(null);
             }}
           />
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

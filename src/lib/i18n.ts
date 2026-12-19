@@ -153,6 +153,13 @@ const en = {
   errPhonePlate: "Enter a mobile phone and license plate to enroll.",
   errNotMember: "Only an active Express Loyalty membership can use the save flow.",
   errGeneric: "Something went wrong. Please try again.",
+  errStaffLocked: "Manager session expired or booth is locked. Unlock again with WASHUP_BOOTH_TOKEN.",
+  errNeedStaffCode: "Personal codes need at least 12 characters.",
+  errNameTaken: "That staff name is already on the roster.",
+  errStaffNotFound: "That staff member was not found.",
+  staffCodeSaved: "Code saved for {name}.",
+  staffAdded: "Person added.",
+  staffFloorError: "Could not load the floor. Unlock manager again and retry.",
   loading: "Loading WashUp Express…",
   resetConfirm: "Reset all demo customers, points, tickets, and offers back to the sample data?",
   staffTitle: "Staff Dispatch & WashAssist Alert Console",
@@ -363,6 +370,13 @@ const es: Record<keyof typeof en, string> = {
   errPhonePlate: "Escribe un teléfono y una placa para registrarte.",
   errNotMember: "Solo una membresía Express Loyalty activa puede usar el flujo de retención.",
   errGeneric: "Algo salió mal. Inténtalo de nuevo.",
+  errStaffLocked: "La sesión de gerencia expiró o el puesto está cerrado. Abre gerencia otra vez con WASHUP_BOOTH_TOKEN.",
+  errNeedStaffCode: "Los códigos personales necesitan 12 caracteres o más.",
+  errNameTaken: "Ese nombre ya está en el equipo.",
+  errStaffNotFound: "No se encontró a esa persona del equipo.",
+  staffCodeSaved: "Código guardado para {name}.",
+  staffAdded: "Persona agregada.",
+  staffFloorError: "No se pudo cargar el piso. Abre gerencia otra vez e inténtalo.",
   loading: "Cargando WashUp Express…",
   resetConfirm: "¿Reiniciar clientes, puntos, tickets y ofertas de la demo a los datos de ejemplo?",
   staffTitle: "Consola de despacho y alertas WashAssist",
@@ -466,5 +480,10 @@ export function errorText(lang: Lang, code: string, extra?: { missing?: number }
   if (code === "PHONE_PLATE_REQUIRED") return t(lang, "errPhonePlate");
   if (code === "NOT_MEMBER") return t(lang, "errNotMember");
   if (code === "TOO_MANY_ATTEMPTS") return t(lang, "errTooMany");
+  if (code === "STAFF_LOCKED") return t(lang, "errStaffLocked");
+  if (code === "NEED_CODE") return t(lang, "errNeedStaffCode");
+  if (code === "NAME_TAKEN") return t(lang, "errNameTaken");
+  if (code === "NOT_FOUND") return t(lang, "errStaffNotFound");
+  if (code === "BOOTH_UNCONFIGURED") return t(lang, "errStaffLocked");
   return t(lang, "errGeneric");
 }

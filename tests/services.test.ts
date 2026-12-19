@@ -7,6 +7,7 @@ import { acceptRetention, confirmCancellation, declineRetention, startRetention 
 import { seed } from "@/server/seed";
 import { clearDoneTickets, listTickets, updateTicket } from "@/server/tickets";
 import { ApiError } from "@/server/errors";
+import { updateStaffMember } from "@/server/bays";
 import { boothToken, matchBoothCode, normalizeBoothInput } from "@/server/staffAuth";
 import { clearAttempt, failAttempt, guardAttempt } from "@/server/throttle";
 
@@ -14,6 +15,16 @@ const OWNER = "user:test";
 
 beforeEach(async () => {
   await seed(OWNER);
+});
+
+describe("staff personal codes", () => {
+  it("rejects empty or short code updates instead of silently keeping the old hash", async () => {
+    await expect(updateStaffMember("staff_carlos", { code: "" })).rejects.toMatchObject({ code: "NEED_CODE" });
+    await expect(updateStaffMember("staff_carlos", { code: "tooshort" })).rejects.toMatchObject({ code: "NEED_CODE" });
+    await updateStaffMember("staff_carlos", { code: "personal-code-01" });
+    const rows = await sql<{ code_hash: string }>("select code_hash from staff_members where id = $1", ["staff_carlos"]);
+    expect(rows[0]?.code_hash?.length).toBeGreaterThan(10);
+  });
 });
 
 describe("booth unlock codes", () => {
