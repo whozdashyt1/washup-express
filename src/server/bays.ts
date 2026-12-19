@@ -289,7 +289,7 @@ export async function createStaffMember(input: { name: string; role: string; cod
   const name = input.name.trim();
   const role = input.role.trim() || "Bay Attendant";
   if (name.length < 2) throw new ApiError(400, "NEED_NAME");
-  if (input.code.trim().length < 12) throw new ApiError(400, "NEED_CODE");
+  if (input.code.trim().length < 4) throw new ApiError(400, "NEED_CODE");
   const hash = await hashPassword(input.code.trim());
   try {
     await sql(`insert into staff_members (id, name, role, code_hash, active) values ($1, $2, $3, $4, true)`, [newId(), name, role, hash]);
@@ -305,8 +305,8 @@ export async function updateStaffMember(id: string, input: { name?: string; role
   const role = input.role !== undefined ? input.role.trim() : text(existing[0], "role");
   const active = input.active !== undefined ? input.active : existing[0].active === true || existing[0].active === "t";
   let hash = text(existing[0], "code_hash");
-  if (input.code !== undefined && input.code.trim()) {
-    if (input.code.trim().length < 12) throw new ApiError(400, "NEED_CODE");
+  if (input.code !== undefined) {
+    if (input.code.trim().length < 4) throw new ApiError(400, "NEED_CODE");
     hash = await hashPassword(input.code.trim());
   }
   try {

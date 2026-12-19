@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ALERTS, DETAILS, SCENTS, SUPPLIES } from "@/lib/constants";
+import { ALERTS, SCENTS, SUPPLIES } from "@/lib/constants";
+import { DETAIL_ADDONS, DETAIL_BUNDLES } from "@/lib/detailMenu";
 import { ApiError } from "@/server/errors";
 import { placeOrder } from "@/server/orders";
 import { handle, readJson } from "@/server/http";
@@ -15,10 +16,18 @@ const profile = {
   fragranceScent: z.enum(SCENTS).optional(),
 };
 
+const bundleIds = DETAIL_BUNDLES.map((item) => item.id) as [string, ...string[]];
+const addonIds = DETAIL_ADDONS.map((item) => item.id) as [string, ...string[]];
+
 const schema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("supply"), supplyId: z.enum(SUPPLIES), ...profile }),
   z.object({ type: z.literal("alert"), issue: z.enum(ALERTS), ...profile }),
-  z.object({ type: z.literal("detail"), serviceId: z.enum([DETAILS[0].id, DETAILS[1].id, DETAILS[2].id, DETAILS[3].id]), ...profile }),
+  z.object({
+    type: z.literal("detail"),
+    bundleId: z.enum(bundleIds).optional(),
+    addonIds: z.array(z.enum(addonIds)).max(8).optional(),
+    ...profile,
+  }),
 ]);
 
 export function POST(request: Request) {
