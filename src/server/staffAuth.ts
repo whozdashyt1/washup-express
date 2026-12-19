@@ -6,8 +6,16 @@ import { handle } from "./http";
 const COOKIE = "washup_booth";
 const SHIFT = "washup_shift";
 
+export const BOOTH_CODE_MIN = 16;
+
 export function boothToken(): string {
-  return process.env.WASHUP_BOOTH_TOKEN?.trim() ?? "";
+  const value = process.env.WASHUP_BOOTH_TOKEN?.trim() ?? "";
+  return value.length >= BOOTH_CODE_MIN ? value : "";
+}
+
+export function webhookToken(): string {
+  const value = process.env.WASHUP_WEBHOOK_TOKEN?.trim() ?? "";
+  return value.length >= BOOTH_CODE_MIN ? value : "";
 }
 
 function mac(payload: string, secret: string): string {
