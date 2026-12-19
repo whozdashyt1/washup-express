@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
 import { sql } from "./db";
 import { ApiError } from "./errors";
 import { handle } from "./http";
@@ -8,14 +9,36 @@ const SHIFT = "washup_shift";
 
 export const BOOTH_CODE_MIN = 16;
 
+/** Normalize a pasted or stored booth secret without leaking its shape. */
+export function normalizeBoothInput(value: string | undefined | null): string {
+  return (value ?? "")
+    .replace(/^\uFEFF/, "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\r\n\t]+/g, "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .trim();
+}
+
+function configuredBoothSecret(value: string | undefined | null): string {
+  const cleaned = normalizeBoothInput(value);
+  return cleaned.length >= BOOTH_CODE_MIN ? cleaned : "";
+}
+
 export function boothToken(): string {
-  const value = process.env.WASHUP_BOOTH_TOKEN?.trim() ?? "";
-  return value.length >= BOOTH_CODE_MIN ? value : "";
+  return configuredBoothSecret(process.env.WASHUP_BOOTH_TOKEN);
+}
+
+export function matchBoothCode(input: string): string | null {
+  const secret = boothToken();
+  if (!secret) return null;
+  const code = normalizeBoothInput(input);
+  if (!code || !codesMatch(code, secret)) return null;
+  return secret;
 }
 
 export function webhookToken(): string {
-  const value = process.env.WASHUP_WEBHOOK_TOKEN?.trim() ?? "";
-  return value.length >= BOOTH_CODE_MIN ? value : "";
+  return configuredBoothSecret(process.env.WASHUP_WEBHOOK_TOKEN);
 }
 
 function mac(payload: string, secret: string): string {
@@ -68,15 +91,29 @@ function secureCookie(request: Request): boolean {
   return new URL(request.url).protocol === "https:";
 }
 
-export function applyBoothCookie(response: Response, request: Request, token: string | null): Response {
+function asNextResponse(response: Response): NextResponse {
+  return response instanceof NextResponse ? response : new NextResponse(response.body, response);
+}
+
+function writeAuthCookie(response: Response, request: Request, name: string, token: string | null, maxAgeSeconds: number): NextResponse {
+  const next = asNextResponse(response);
   const secure = secureCookie(request);
-  const value = token ?? "";
-  const maxAge = token ? 60 * 60 * 12 : 0;
-  response.headers.append(
-    "set-cookie",
-    `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`,
-  );
-  return response;
+  if (!token) {
+    next.cookies.set(name, "", { path: "/", httpOnly: true, sameSite: "lax", secure, maxAge: 0 });
+    return next;
+  }
+  next.cookies.set(name, token, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    maxAge: maxAgeSeconds,
+  });
+  return next;
+}
+
+export function applyBoothCookie(response: Response, request: Request, token: string | null): Response {
+  return writeAuthCookie(response, request, COOKIE, token, 60 * 60 * 12);
 }
 
 export function assertStaff(request: Request): void {
@@ -115,14 +152,7 @@ export function shiftStaffId(token: string, secret: string, now = Date.now()): s
 }
 
 export function applyShiftCookie(response: Response, request: Request, token: string | null): Response {
-  const secure = secureCookie(request);
-  const value = token ?? "";
-  const maxAge = token ? 60 * 60 * 12 : 0;
-  response.headers.append(
-    "set-cookie",
-    `${SHIFT}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`,
-  );
-  return response;
+  return writeAuthCookie(response, request, SHIFT, token, 60 * 60 * 12);
 }
 
 export async function clockedStaffId(request: Request): Promise<string | null> {

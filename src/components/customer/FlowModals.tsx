@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { SAVE_REASONS, dollarsFromCents, formatWholeOrMoney, money, pointsForSpend, type DetailId, type Lang, type SaveReason } from "@/lib/constants";
-import { reasonLabel, serviceName } from "@/lib/copy";
+import { PORTAL_URL, SAVE_REASONS, dollarsFromCents, formatWholeOrMoney, money, type Lang, type SaveReason } from "@/lib/constants";
+import { reasonLabel } from "@/lib/copy";
 import { t } from "@/lib/i18n";
 import { presentOffer, type OfferSpec } from "@/lib/retention";
 import type { CustomerDTO } from "@/lib/types";
@@ -10,8 +10,10 @@ import type { CustomerDTO } from "@/lib/types";
 export function CheckoutModal({
   customer,
   lang,
-  detailId,
-  price,
+  lines,
+  total,
+  memberSavings,
+  pointsEstimate,
   parked,
   location,
   busy,
@@ -20,8 +22,10 @@ export function CheckoutModal({
 }: {
   customer: CustomerDTO;
   lang: Lang;
-  detailId: DetailId;
-  price: number;
+  lines: { id: string; label: string; charged: number; listPrice: number; memberDiscounted: boolean }[];
+  total: number;
+  memberSavings: number;
+  pointsEstimate: number;
   parked: boolean;
   location: string;
   busy: boolean;
@@ -29,25 +33,35 @@ export function CheckoutModal({
   onPay: () => void;
 }) {
   const mult = customer.tier === "EXPRESS" ? 2 : 1;
-  const earned = pointsForSpend(price, customer.tier === "EXPRESS" ? "EXPRESS" : "REWARDS");
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-4 sm:items-center" role="dialog" aria-modal="true">
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl">
         <div className="flex items-center justify-between bg-wu-navy p-4 text-white">
           <div>
             <div className="text-xs font-semibold text-sky-200">{t(lang, "paidOnDemand")}</div>
-            <h3 className="text-base font-extrabold">{serviceName(detailId, lang)}</h3>
+            <h3 className="text-base font-extrabold">{t(lang, "detailsTitle")}</h3>
           </div>
           <button type="button" className="rounded-lg bg-white/15 px-2.5 py-1 text-xs" onClick={onClose}>
             {t(lang, "close")}
           </button>
         </div>
         <div className="space-y-3 p-4 text-sm">
-          <div className="space-y-1 rounded-xl bg-slate-100 p-3 text-xs">
-            <div className="flex justify-between gap-3"><span className="text-slate-600">{t(lang, "service")}</span><strong>{serviceName(detailId, lang)}</strong></div>
-            <div className="flex justify-between gap-3"><span className="text-slate-600">{t(lang, "location")}</span><strong>{location}</strong></div>
-            <div className="flex justify-between gap-3"><span className="text-slate-600">{t(lang, "loyaltyEarned", { mult })}</span><strong className="text-emerald-700">+{earned} pts</strong></div>
-            <div className="flex justify-between gap-3 border-t border-slate-200 pt-1 text-sm"><span className="font-bold">{t(lang, "totalDue")}</span><strong className="text-wu-blue">${price.toFixed(2)}</strong></div>
+          <div className="space-y-1.5 rounded-xl bg-slate-100 p-3 text-xs">
+            {lines.map((line) => (
+              <div key={line.id} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate text-slate-700">{line.label}</span>
+                <strong className="shrink-0">${line.charged.toFixed(2)}</strong>
+              </div>
+            ))}
+            <div className="flex justify-between gap-3 border-t border-slate-200 pt-1.5"><span className="text-slate-600">{t(lang, "location")}</span><strong>{location}</strong></div>
+            <div className="flex justify-between gap-3"><span className="text-slate-600">{t(lang, "loyaltyEarned", { mult })}</span><strong className="text-emerald-700">+{pointsEstimate} pts</strong></div>
+            {memberSavings > 0 ? (
+              <div className="flex justify-between gap-3 text-emerald-800">
+                <span>{t(lang, "detailMemberPriceApplied")}</span>
+                <strong>−${memberSavings.toFixed(2)}</strong>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3 border-t border-slate-200 pt-1 text-sm"><span className="font-bold">{t(lang, "totalDue")}</span><strong className="text-wu-blue">${total.toFixed(2)}</strong></div>
           </div>
           {!customer.enrolled ? <p className="text-xs text-amber-800">{t(lang, "pointsAfterEnroll")}</p> : null}
           <p className="text-xs text-slate-600">
@@ -55,8 +69,11 @@ export function CheckoutModal({
               ? "Esto avisa al equipo. El pago se hace en el portal Micrologic, y los puntos se suman cuando el personal marca el servicio como terminado."
               : "This alerts the team. Payment is completed in the Micrologic portal, and points are added after staff marks the service done."}
           </p>
+          <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className="btn-blue block w-full text-center text-xs">
+            {lang === "es" ? "Abrir portal Micrologic" : "Open Micrologic portal"} ↗
+          </a>
           <button type="button" className="btn-green w-full" disabled={busy} onClick={onPay} data-testid="pay-detail">
-            {lang === "es" ? "Pedir este servicio" : "Request this service"}
+            {lang === "es" ? "Pedir estos servicios" : "Request these services"}
           </button>
         </div>
       </div>
