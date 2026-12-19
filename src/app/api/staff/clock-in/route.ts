@@ -15,7 +15,6 @@ export async function POST(request: Request) {
     if (body.code.length < 12) throw new ApiError(400, "NEED_CODE");
     await guardGuess("clock-in", request);
     const secret = boothToken();
-    if (!secret) throw new ApiError(503, "BOOTH_UNCONFIGURED");
     const staff = await findStaffByCode(body.code);
     if (!staff) {
       await noteGuessFailure("clock-in", request);

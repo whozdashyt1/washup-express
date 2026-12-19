@@ -7,12 +7,32 @@ import { acceptRetention, confirmCancellation, declineRetention, startRetention 
 import { seed } from "@/server/seed";
 import { clearDoneTickets, listTickets, updateTicket } from "@/server/tickets";
 import { ApiError } from "@/server/errors";
+import { boothToken, matchBoothCode, normalizeBoothInput } from "@/server/staffAuth";
 import { clearAttempt, failAttempt, guardAttempt } from "@/server/throttle";
 
 const OWNER = "user:test";
 
 beforeEach(async () => {
   await seed(OWNER);
+});
+
+describe("booth unlock codes", () => {
+  it("only accepts WASHUP_BOOTH_TOKEN and cleans pasted values", () => {
+    const previous = process.env.WASHUP_BOOTH_TOKEN;
+    delete process.env.WASHUP_BOOTH_TOKEN;
+    expect(boothToken()).toBe("");
+    expect(matchBoothCode("washup-manager-01")).toBeNull();
+    process.env.WASHUP_BOOTH_TOKEN = '  "custom-booth-code" \n';
+    expect(boothToken()).toBe("custom-booth-code");
+    expect(normalizeBoothInput('\n"custom-booth-code"\r')).toBe("custom-booth-code");
+    expect(matchBoothCode("custom-booth-code")).toBe("custom-booth-code");
+    expect(matchBoothCode(' "custom-booth-code" ')).toBe("custom-booth-code");
+    expect(matchBoothCode("wrong-booth-code!!")).toBeNull();
+    process.env.WASHUP_BOOTH_TOKEN = "short";
+    expect(boothToken()).toBe("");
+    if (previous === undefined) delete process.env.WASHUP_BOOTH_TOKEN;
+    else process.env.WASHUP_BOOTH_TOKEN = previous;
+  });
 });
 
 describe("sign-in lockout", () => {
