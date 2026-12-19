@@ -41,7 +41,11 @@ export type AnnualOfferDTO = {
 export type CustomerDTO = {
   slug: string;
   name: string;
+  firstName: string;
+  lastName: string;
   phone: string;
+  email: string;
+  smsConsent: boolean;
   plate: string;
   vehicleMake: string;
   vehicleColor: string;

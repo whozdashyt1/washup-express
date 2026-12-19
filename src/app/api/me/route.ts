@@ -14,6 +14,12 @@ const patchSchema = z.object({
   vehicleMake: z.string().max(80).optional(),
   vehicleColor: z.string().max(40).optional(),
   fragranceScent: z.enum(SCENTS).optional(),
+  firstName: z.string().min(1).max(40).optional(),
+  lastName: z.string().min(1).max(40).optional(),
+  phone: z.string().min(10).max(20).optional(),
+  email: z.string().max(120).optional(),
+  plate: z.string().max(20).optional(),
+  smsConsent: z.boolean().optional(),
 });
 
 export async function GET(request: Request) {

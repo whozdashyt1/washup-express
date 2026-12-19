@@ -1,5 +1,12 @@
 export const LOCATION = "8405 N. Houston Rosslyn Rd.";
 export const PORTAL_URL = "https://portalv3.wash.me/washup";
+
+export function formatPhone(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 10);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
+  return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
 export const PLANS_URL = "https://washuptx.com/carwash";
 export const BRAND_BLUE = "#0B4F9C";
 export const BRAND_GREEN = "#6BC048";

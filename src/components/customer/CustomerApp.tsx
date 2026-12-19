@@ -333,7 +333,7 @@ export function CustomerApp() {
                   />
                 ) : null}
                 {tab === "rewards" ? <RewardsPanel customer={customer} lang={lang} busy={busy} onRedeem={redeem} /> : null}
-                {tab === "account" ? <AccountPanel customer={customer} lang={lang} onCancel={() => setCancel({ step: "reason", offers: [], offerIndex: 0 })} /> : null}
+                {tab === "account" ? <AccountPanel customer={customer} lang={lang} onCancel={() => setCancel({ step: "reason", offers: [], offerIndex: 0 })} onSaved={setCustomer} /> : null}
               </>
             )}
           </div>
