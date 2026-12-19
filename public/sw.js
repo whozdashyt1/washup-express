@@ -1,5 +1,5 @@
-const CACHE = "washup-shell-v1";
-const SHELL = ["/", "/staff", "/manifest.webmanifest", "/icons/icon-192.png"];
+const CACHE = "washup-shell-v2";
+const SHELL = ["/", "/staff", "/manifest.webmanifest", "/washup-logo.png", "/icons/icon-192.png", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));

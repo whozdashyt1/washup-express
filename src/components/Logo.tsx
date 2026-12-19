@@ -1,19 +1,17 @@
-export function Wordmark() {
+export function Wordmark({ className = "h-11 sm:h-12" }: { className?: string }) {
   return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-wu-blue text-sm font-black text-white">
-      WU
-    </div>
+    <img
+      src="/washup-logo.png"
+      alt="WashUp Express Car Wash"
+      width={652}
+      height={342}
+      className={`${className} w-auto shrink-0 rounded-md bg-black object-contain`}
+    />
   );
 }
 
 export function WashMark() {
-  return (
-    <svg width="32" height="24" viewBox="0 0 64 48" aria-hidden="true" className="shrink-0">
-      <path d="M8 22 C16 8, 40 6, 54 18" fill="none" stroke="#38BDF8" strokeWidth="4" strokeLinecap="round" />
-      <rect x="6" y="34" width="32" height="6" rx="3" fill="#6BC048" />
-      <path d="M44 38 L53 12 M53 12 L46 17 M53 12 L58 19" fill="none" stroke="#6BC048" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <Wordmark className="h-10" />;
 }
 
 export function QrMark() {
