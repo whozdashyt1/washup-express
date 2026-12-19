@@ -25,9 +25,16 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never intercept APIs, HTML pages, or hashed Next bundles — stale shells after deploy
-  // leave /staff with dead buttons that never hydrate.
-  if (url.pathname.startsWith("/api") || url.pathname.startsWith("/_next") || isNavigation(request)) return;
+  // Never intercept APIs, HTML/RSC page data, or hashed Next bundles — stale shells
+  // after deploy leave /staff with dead buttons that never hydrate.
+  if (
+    url.pathname.startsWith("/api") ||
+    url.pathname.startsWith("/_next") ||
+    url.searchParams.has("_rsc") ||
+    isNavigation(request)
+  ) {
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {
