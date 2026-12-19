@@ -1,17 +1,19 @@
-export function Wordmark({ className = "h-11 sm:h-12" }: { className?: string }) {
-  return (
+export function Wordmark({ className = "h-11 sm:h-12", badge = false }: { className?: string; badge?: boolean }) {
+  const image = (
     <img
-      src="/washup-logo.png"
+      src="/washup-logo.png?v=3"
       alt="WashUp Express Car Wash"
-      width={652}
-      height={342}
-      className={`${className} w-auto shrink-0 rounded-md bg-black object-contain`}
+      width={656}
+      height={346}
+      className={`${className} w-auto shrink-0 object-contain`}
     />
   );
+  if (!badge) return image;
+  return <span className="inline-flex items-center rounded-xl bg-white/95 px-2.5 py-1 shadow-sm">{image}</span>;
 }
 
 export function WashMark() {
-  return <Wordmark className="h-10" />;
+  return <Wordmark className="h-9" badge />;
 }
 
 export function QrMark() {
