@@ -181,7 +181,7 @@ export function StaffConsole() {
         ? "El código del puesto necesita 16 caracteres o más. Copia WASHUP_BOOTH_TOKEN desde la tarjeta de Secrets."
         : "The booth code needs at least 16 characters. Copy WASHUP_BOOTH_TOKEN from the Secrets card.";
     }
-    if (code === "NEED_CODE") return lang === "es" ? "El código personal necesita 12 caracteres o más. Pide uno nuevo en gerencia." : "Personal codes need at least 12 characters. Ask the manager for a new one.";
+    if (code === "NEED_CODE") return lang === "es" ? "El código personal necesita 4 caracteres o más. Pide uno nuevo en gerencia." : "Personal codes need at least 4 characters. Ask the manager for a new one.";
     return wrong;
   }
 
@@ -242,7 +242,7 @@ export function StaffConsole() {
                 {showPin ? (lang === "es" ? "Ocultar" : "Hide") : lang === "es" ? "Ver" : "Show"}
               </button>
             </div>
-            <button type="submit" className="btn-blue mt-3 w-full" disabled={!checked || busyId === "clock" || pin.trim().length < 12} data-testid="clock-in">
+            <button type="submit" className="btn-blue mt-3 w-full" disabled={!checked || busyId === "clock" || pin.trim().length < 4} data-testid="clock-in">
               {lang === "es" ? "Fichar entrada" : "Clock in"}
             </button>
           </form>
@@ -255,9 +255,7 @@ export function StaffConsole() {
           >
             <h2 className="text-base font-extrabold">{lang === "es" ? "Gerencia" : "Manager"}</h2>
             <p className="mt-1 text-xs text-slate-500">
-              {lang === "es"
-                ? "Copia el valor de WASHUP_BOOTH_TOKEN desde la tarjeta Secrets / App Secrets (16+ caracteres). No uses el nombre del secreto ni WASHUP_WEBHOOK_TOKEN. Julz, Josh, Tony, Orlando y Manuel ya están en la lista."
-                : "Copy the WASHUP_BOOTH_TOKEN value from the Secrets card / App Secrets (16+ characters). Do not paste the secret name or WASHUP_WEBHOOK_TOKEN. Julz, Josh, Tony, Orlando, and Manuel are already on the list."}
+              {lang === "es" ? "Ingresa el código del puesto para abrir gerencia." : "Enter the booth code to open manager tools."}
             </p>
             {managerError ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" role="alert" data-testid="manager-error">{managerError}</p> : null}
             <div className="mt-3 flex gap-2">

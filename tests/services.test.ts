@@ -20,8 +20,8 @@ beforeEach(async () => {
 describe("staff personal codes", () => {
   it("rejects empty or short code updates instead of silently keeping the old hash", async () => {
     await expect(updateStaffMember("staff_carlos", { code: "" })).rejects.toMatchObject({ code: "NEED_CODE" });
-    await expect(updateStaffMember("staff_carlos", { code: "tooshort" })).rejects.toMatchObject({ code: "NEED_CODE" });
-    await updateStaffMember("staff_carlos", { code: "personal-code-01" });
+    await expect(updateStaffMember("staff_carlos", { code: "abc" })).rejects.toMatchObject({ code: "NEED_CODE" });
+    await updateStaffMember("staff_carlos", { code: "josh" });
     const rows = await sql<{ code_hash: string }>("select code_hash from staff_members where id = $1", ["staff_carlos"]);
     expect(rows[0]?.code_hash?.length).toBeGreaterThan(10);
   });

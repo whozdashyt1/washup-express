@@ -77,7 +77,7 @@ export function StaffFloor({ lang, managerUnlocked, onClockOut }: { lang: Lang; 
     setError("");
     setMessage("");
     try {
-      if (name.trim().length < 2 || code.trim().length < 12) throw new RequestError("NEED_CODE");
+      if (name.trim().length < 2 || code.trim().length < 4) throw new RequestError("NEED_CODE");
       await api("/api/staff/manage", { method: "POST", body: JSON.stringify({ name, role, code }) });
       setName("");
       setCode("");
@@ -96,7 +96,7 @@ export function StaffFloor({ lang, managerUnlocked, onClockOut }: { lang: Lang; 
     setMessage("");
     try {
       const next = (resetCode[person.id] ?? "").trim();
-      if (next.length < 12) throw new RequestError("NEED_CODE");
+      if (next.length < 4) throw new RequestError("NEED_CODE");
       await api(`/api/staff/manage/${person.id}`, { method: "PATCH", body: JSON.stringify({ code: next }) });
       setResetCode((current) => ({ ...current, [person.id]: "" }));
       setMessage(t(lang, "staffCodeSaved", { name: person.name }));
@@ -279,13 +279,13 @@ export function StaffFloor({ lang, managerUnlocked, onClockOut }: { lang: Lang; 
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="manager-panel">
           <h2 className="text-sm font-extrabold">{es ? "Equipo" : "Team"}</h2>
           <p className="mt-1 text-xs text-slate-500">
-            {es ? "Asigna un código personal de 12 caracteres o más para que cada persona pueda fichar." : "Set a personal code of at least 12 characters so each person can clock in."}
+            {es ? "Asigna un código personal de 4 caracteres o más para que cada persona pueda fichar." : "Set a personal code of at least 4 characters so each person can clock in."}
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
             <input className="field" placeholder={es ? "Nombre" : "Name"} value={name} onChange={(event) => setName(event.target.value)} data-testid="staff-name" />
             <input className="field" placeholder={es ? "Puesto" : "Role"} value={role} onChange={(event) => setRole(event.target.value)} />
-            <input className="field" placeholder={es ? "Código (12+)" : "Code (12+)"} value={code} onChange={(event) => setCode(event.target.value)} data-testid="staff-code" />
-            <button type="button" className="btn-blue text-xs" disabled={busy || name.trim().length < 2 || code.trim().length < 12} onClick={() => void addPerson()} data-testid="staff-add">
+            <input className="field" placeholder={es ? "Código (4+)" : "Code (4+)"} value={code} onChange={(event) => setCode(event.target.value)} data-testid="staff-code" />
+            <button type="button" className="btn-blue text-xs" disabled={busy || name.trim().length < 2 || code.trim().length < 4} onClick={() => void addPerson()} data-testid="staff-add">
               {es ? "Agregar" : "Add"}
             </button>
           </div>
@@ -300,12 +300,12 @@ export function StaffFloor({ lang, managerUnlocked, onClockOut }: { lang: Lang; 
                   <span>${(person.tipCents / 100).toFixed(2)}</span>
                   <input
                     className="field w-36"
-                    placeholder={es ? "Nuevo código (12+)" : "New code (12+)"}
+                    placeholder={es ? "Nuevo código (4+)" : "New code (4+)"}
                     value={draft}
                     onChange={(event) => setResetCode((current) => ({ ...current, [person.id]: event.target.value }))}
                     data-testid={`reset-${person.id}`}
                   />
-                  <button type="button" className="btn-ghost text-[11px]" disabled={busy || draft.trim().length < 12} onClick={() => void saveCode(person)} data-testid={`save-code-${person.id}`}>
+                  <button type="button" className="btn-ghost text-[11px]" disabled={busy || draft.trim().length < 4} onClick={() => void saveCode(person)} data-testid={`save-code-${person.id}`}>
                     {es ? "Guardar código" : "Save code"}
                   </button>
                   <button type="button" className="btn-ghost text-[11px]" disabled={busy} onClick={() => void toggleActive(person)}>
