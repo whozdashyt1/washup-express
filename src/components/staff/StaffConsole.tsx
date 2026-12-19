@@ -119,15 +119,27 @@ export function StaffConsole() {
 
   async function clearDone() {
     if (!window.confirm(t(lang, "clearDoneConfirm"))) return;
-    await api("/api/tickets/clear-done", { method: "POST" });
-    setTickets((current) => current.filter((ticket) => ticket.status !== "DONE"));
+    setError("");
+    try {
+      await api("/api/tickets/clear-done", { method: "POST" });
+      setTickets((current) => current.filter((ticket) => ticket.status !== "DONE"));
+    } catch (reason) {
+      const code = reason instanceof RequestError ? reason.code : "REQUEST_FAILED";
+      setError(errorText(lang, code));
+    }
   }
 
   async function startFresh() {
     if (!window.confirm(lang === "es" ? "¿Archivar todos los pedidos abiertos?" : "Archive every open order so the queue starts fresh?")) return;
-    await api("/api/tickets/start-fresh", { method: "POST" });
-    setTickets([]);
-    setOpenCount(0);
+    setError("");
+    try {
+      await api("/api/tickets/start-fresh", { method: "POST" });
+      setTickets([]);
+      setOpenCount(0);
+    } catch (reason) {
+      const code = reason instanceof RequestError ? reason.code : "REQUEST_FAILED";
+      setError(errorText(lang, code));
+    }
   }
 
   async function simulate(type: "visit" | "renewal" | "referral") {
@@ -159,21 +171,34 @@ export function StaffConsole() {
 
   function gateMessage(code: string, wrong: string): string {
     if (code === "TOO_MANY_ATTEMPTS") return lang === "es" ? "Demasiados intentos. Espera unos minutos." : "Too many attempts. Wait a few minutes and try again.";
-    if (code === "BOOTH_UNCONFIGURED") return lang === "es" ? "El código del puesto no está listo en App Secrets. Necesita 16 caracteres o más." : "The booth code isn't ready in App Secrets yet. It needs at least 16 characters.";
+    if (code === "BOOTH_UNCONFIGURED") {
+      return lang === "es"
+        ? "WASHUP_BOOTH_TOKEN no está listo en App Secrets. Copia ese valor (16+ caracteres), no el nombre ni WASHUP_WEBHOOK_TOKEN."
+        : "WASHUP_BOOTH_TOKEN isn't ready in App Secrets. Copy that value (16+ characters), not the name and not WASHUP_WEBHOOK_TOKEN.";
+    }
+    if (code === "NEED_BOOTH_CODE") {
+      return lang === "es"
+        ? "El código del puesto necesita 16 caracteres o más. Copia WASHUP_BOOTH_TOKEN desde la tarjeta de Secrets."
+        : "The booth code needs at least 16 characters. Copy WASHUP_BOOTH_TOKEN from the Secrets card.";
+    }
     if (code === "NEED_CODE") return lang === "es" ? "El código personal necesita 12 caracteres o más. Pide uno nuevo en gerencia." : "Personal codes need at least 12 characters. Ask the manager for a new one.";
     return wrong;
+  }
+
+  function cleanedBoothCode(value: string): string {
+    return value.replace(/^\uFEFF/, "").replace(/[\r\n\t]+/g, "").trim().replace(/^["']|["']$/g, "").trim();
   }
 
   async function unlockBooth() {
     setBusyId("booth");
     setManagerError("");
     try {
-      await api("/api/staff/unlock", { method: "POST", body: JSON.stringify({ code: boothCode.trim() }) });
+      await api("/api/staff/unlock", { method: "POST", body: JSON.stringify({ code: cleanedBoothCode(boothCode) }) });
       setUnlocked(true);
       setBoothCode("");
     } catch (reason) {
       const code = reason instanceof RequestError ? reason.code : "";
-      setManagerError(gateMessage(code, lang === "es" ? "Ese código del puesto no coincide." : "That booth code does not match."));
+      setManagerError(gateMessage(code, lang === "es" ? "Ese código del puesto no coincide. Usa el valor de WASHUP_BOOTH_TOKEN, no WASHUP_WEBHOOK_TOKEN." : "That booth code does not match. Use the WASHUP_BOOTH_TOKEN value, not WASHUP_WEBHOOK_TOKEN."));
     } finally {
       setBusyId(null);
     }
@@ -231,8 +256,8 @@ export function StaffConsole() {
             <h2 className="text-base font-extrabold">{lang === "es" ? "Gerencia" : "Manager"}</h2>
             <p className="mt-1 text-xs text-slate-500">
               {lang === "es"
-                ? "Pega el valor de WASHUP_BOOTH_TOKEN (16 caracteres o más), no el nombre. Julz, Josh, Tony, Orlando y Manuel ya están en la lista."
-                : "Paste the WASHUP_BOOTH_TOKEN value, at least 16 characters, not the name. Julz, Josh, Tony, Orlando, and Manuel are already on the list."}
+                ? "Copia el valor de WASHUP_BOOTH_TOKEN desde la tarjeta Secrets / App Secrets (16+ caracteres). No uses el nombre del secreto ni WASHUP_WEBHOOK_TOKEN. Julz, Josh, Tony, Orlando y Manuel ya están en la lista."
+                : "Copy the WASHUP_BOOTH_TOKEN value from the Secrets card / App Secrets (16+ characters). Do not paste the secret name or WASHUP_WEBHOOK_TOKEN. Julz, Josh, Tony, Orlando, and Manuel are already on the list."}
             </p>
             {managerError ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" role="alert" data-testid="manager-error">{managerError}</p> : null}
             <div className="mt-3 flex gap-2">
@@ -241,7 +266,7 @@ export function StaffConsole() {
                 {showBooth ? (lang === "es" ? "Ocultar" : "Hide") : lang === "es" ? "Ver" : "Show"}
               </button>
             </div>
-            <button type="submit" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.trim().length < 16} data-testid="booth-unlock">
+            <button type="submit" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || cleanedBoothCode(boothCode).length < 16} data-testid="booth-unlock">
               {lang === "es" ? "Abrir gerencia" : "Open manager"}
             </button>
           </form>
@@ -251,8 +276,9 @@ export function StaffConsole() {
         <section className="space-y-3 lg:col-span-3">
           <StaffFloor
             lang={lang}
+            managerUnlocked={unlocked}
             onClockOut={() => {
-              void api("/api/staff/clock-out", { method: "POST" }).then(() => setShift(null));
+              setShift(null);
             }}
           />
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

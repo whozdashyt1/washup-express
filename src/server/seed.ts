@@ -89,7 +89,9 @@ export async function seed(owner: string) {
       id, public_id, kind, title_key, title_params, price_label, paid, location_key, location_params,
       customer_id, customer_label, status, assignee_id, created_at
     ) values (
-      $1, $2, 'detail', 'ticket.detail', '{"service":"rims"}', '$15.00', true, 'bay', '{"bay":"4"}',
+      $1, $2, 'detail', 'ticket.detail',
+      '{"service":"deluxe-detail-boost","bundle":"deluxe-detail-boost","addons":"","summary":"Deluxe Detail Boost","amount":"33.99"}',
+      '$33.99', true, 'bay', '{"bay":"4"}',
       $3, 'Sarah M. (Express 2x · TX-WUP8405)', 'IN_PROGRESS', 'staff_carlos', $4
     )`,
     [scoped(owner, "tkt-104"), `${owner}:T-104`, sarah, minutesAgo(2)],

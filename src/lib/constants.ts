@@ -46,6 +46,7 @@ export const REWARDS = [
   { id: "ultimate", cost: 800 },
 ] as const;
 
+/** Legacy single-service catalog kept for seeded ledger/reward labels. */
 export const DETAILS = [
   { id: "hand-dry", price: 12 },
   { id: "rims", price: 15 },

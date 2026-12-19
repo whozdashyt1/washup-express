@@ -1,6 +1,15 @@
-import { detailById, rewardById, type AlertId, type DetailId, type Scent, type SupplyId } from "@/lib/constants";
+import { rewardById, type AlertId, type Scent, type SupplyId } from "@/lib/constants";
+import {
+  detailSelectionSummary,
+  isDetailAddonId,
+  isDetailBundleId,
+  isExpressMember,
+  quoteDetailOrder,
+  type DetailAddonId,
+  type DetailBundleId,
+} from "@/lib/detailMenu";
 import { loanItem } from "./bays";
-import { formatLocation, formatTicketTitle } from "@/lib/copy";
+import { formatLocation, formatTicketTitle, serviceName } from "@/lib/copy";
 import { newId, sql, withTransaction } from "./db";
 import { ApiError } from "./errors";
 import { guardOrder, noteOrder } from "./throttle";
@@ -51,7 +60,7 @@ export async function placeOrder(
   order:
     | ({ type: "supply"; supplyId: SupplyId } & Profile)
     | ({ type: "alert"; issue: AlertId } & Profile)
-    | ({ type: "detail"; serviceId: DetailId } & Profile),
+    | ({ type: "detail"; bundleId?: DetailBundleId | string; addonIds?: Array<DetailAddonId | string> } & Profile),
 ) {
   const existing = await ownedCustomer(owner, persona);
   if (!existing) throw new ApiError(404, "NOT_FOUND");
@@ -81,12 +90,30 @@ export async function placeOrder(
     titleKey = "ticket.alert";
     titleParams = { issue: order.issue };
   } else {
-    const detail = detailById(order.serviceId);
-    if (!detail) throw new ApiError(400, "INVALID");
+    const bundleId = order.bundleId && isDetailBundleId(order.bundleId) ? order.bundleId : null;
+    const addonIds = [...new Set((order.addonIds ?? []).filter(isDetailAddonId))];
+    if (!bundleId && addonIds.length === 0) throw new ApiError(400, "INVALID");
+    const expressMember = isExpressMember(
+      tier === "EXPRESS" ? "EXPRESS" : "REWARDS",
+      text(customer, "membership_status") || "ACTIVE",
+    );
+    const quote = quoteDetailOrder({ bundleId, addonIds, expressMember });
+    if (quote.lines.length === 0) throw new ApiError(400, "INVALID");
+    const summary = detailSelectionSummary("en", {
+      bundleId,
+      addonIds,
+      nameOf: (id) => serviceName(id, "en"),
+    });
     kind = "detail";
     titleKey = "ticket.detail";
-    titleParams = { service: detail.id };
-    priceLabel = `$${detail.price.toFixed(2)}`;
+    titleParams = {
+      summary,
+      amount: quote.total.toFixed(2),
+      bundle: bundleId ?? "",
+      addons: addonIds.join(","),
+      service: bundleId || addonIds[0] || "detail",
+    };
+    priceLabel = `$${quote.total.toFixed(2)}`;
     paid = false;
   }
 

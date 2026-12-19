@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { BAY_ITEMS, type Lang } from "@/lib/constants";
-import { api } from "@/lib/api";
+import { api, RequestError } from "@/lib/api";
+import { errorText, t } from "@/lib/i18n";
 import type { FloorSessionDTO, RosterDTO } from "@/lib/types";
 
 type Floor = { manager: boolean; roster: RosterDTO[]; sessions: FloorSessionDTO[] };
 
-export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () => void }) {
+export function StaffFloor({ lang, managerUnlocked, onClockOut }: { lang: Lang; managerUnlocked: boolean; onClockOut: () => void }) {
   const es = lang === "es";
   const [floor, setFloor] = useState<Floor | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -17,10 +18,19 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
   const [code, setCode] = useState("");
   const [resetCode, setResetCode] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function fail(reason: unknown) {
+    const code = reason instanceof RequestError ? reason.code : "REQUEST_FAILED";
+    setMessage("");
+    setError(errorText(lang, code));
+  }
 
   async function reload() {
     const data = await api<Floor>("/api/staff/floor");
     setFloor(data);
+    return data;
   }
 
   useEffect(() => {
@@ -28,9 +38,17 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
     const load = () => {
       api<Floor>("/api/staff/floor")
         .then((data) => {
-          if (!stop) setFloor(data);
+          if (!stop) {
+            setFloor(data);
+            setError("");
+          }
         })
-        .catch(() => undefined);
+        .catch((reason: unknown) => {
+          if (stop) return;
+          const code = reason instanceof RequestError ? reason.code : "REQUEST_FAILED";
+          setMessage("");
+          setError(errorText(lang, code));
+        });
     };
     load();
     const timer = setInterval(load, 3000);
@@ -38,23 +56,101 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
       stop = true;
       clearInterval(timer);
     };
-  }, []);
+  }, [lang]);
 
   async function act(sessionId: string, body: unknown) {
+    setBusy(true);
+    setError("");
     setMessage("");
-    await api(`/api/staff/bays/${sessionId}`, { method: "POST", body: JSON.stringify(body) });
-    await reload();
+    try {
+      await api(`/api/staff/bays/${sessionId}`, { method: "POST", body: JSON.stringify(body) });
+      await reload();
+    } catch (reason) {
+      fail(reason);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addPerson() {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      if (name.trim().length < 2 || code.trim().length < 12) throw new RequestError("NEED_CODE");
+      await api("/api/staff/manage", { method: "POST", body: JSON.stringify({ name, role, code }) });
+      setName("");
+      setCode("");
+      setMessage(t(lang, "staffAdded"));
+      await reload();
+    } catch (reason) {
+      fail(reason);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveCode(person: RosterDTO) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const next = (resetCode[person.id] ?? "").trim();
+      if (next.length < 12) throw new RequestError("NEED_CODE");
+      await api(`/api/staff/manage/${person.id}`, { method: "PATCH", body: JSON.stringify({ code: next }) });
+      setResetCode((current) => ({ ...current, [person.id]: "" }));
+      setMessage(t(lang, "staffCodeSaved", { name: person.name }));
+      await reload();
+    } catch (reason) {
+      fail(reason);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleActive(person: RosterDTO) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await api(`/api/staff/manage/${person.id}`, { method: "PATCH", body: JSON.stringify({ active: !person.active }) });
+      await reload();
+    } catch (reason) {
+      fail(reason);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const onShift = (floor?.roster ?? []).filter((person) => person.clockedIn && person.active);
   const departed = (floor?.sessions ?? []).filter((session) => session.status === "DEPARTED");
+  const showManager = Boolean(floor?.manager || managerUnlocked);
 
   return (
     <div className="space-y-3">
+      {error ? (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" role="alert" data-testid="floor-error">
+          {error}
+        </p>
+      ) : null}
+
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-extrabold">{es ? "Turno" : "On shift"}</h2>
-          <button type="button" className="btn-ghost text-xs" onClick={onClockOut} data-testid="clock-out">
+          <button
+            type="button"
+            className="btn-ghost text-xs"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setError("");
+              void api("/api/staff/clock-out", { method: "POST" })
+                .then(() => onClockOut())
+                .catch(fail)
+                .finally(() => setBusy(false));
+            }}
+            data-testid="clock-out"
+          >
             {es ? "Salir del turno" : "Clock out"}
           </button>
         </div>
@@ -117,6 +213,7 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
                   <select
                     className="field mt-1"
                     value={session.attendant?.id ?? ""}
+                    disabled={busy}
                     onChange={(event) => {
                       if (event.target.value) void act(session.id, { action: "reassign", staffId: event.target.value });
                     }}
@@ -135,6 +232,7 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
                   <select
                     className="field mt-1"
                     defaultValue=""
+                    disabled={busy}
                     onChange={(event) => {
                       if (!event.target.value) return;
                       void act(session.id, { action: "loan", itemKey: event.target.value });
@@ -149,7 +247,7 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
                     ))}
                   </select>
                 </label>
-                <button type="button" className="btn-ghost self-end text-xs" onClick={() => act(session.id, { action: "depart" })} data-testid={`depart-${session.bay}`}>
+                <button type="button" className="btn-ghost self-end text-xs" disabled={busy} onClick={() => void act(session.id, { action: "depart" })} data-testid={`depart-${session.bay}`}>
                   {es ? "Marcar salida" : "Mark departed"}
                 </button>
               </>
@@ -157,8 +255,9 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
               <button
                 type="button"
                 className="btn-blue text-xs"
+                disabled={busy}
                 onClick={() =>
-                  act(session.id, {
+                  void act(session.id, {
                     action: "checklist",
                     items: session.items.map((item) => ({
                       id: item.id,
@@ -176,7 +275,7 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
         </article>
       ))}
 
-      {floor?.manager ? (
+      {showManager ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="manager-panel">
           <h2 className="text-sm font-extrabold">{es ? "Equipo" : "Team"}</h2>
           <p className="mt-1 text-xs text-slate-500">
@@ -186,56 +285,38 @@ export function StaffFloor({ lang, onClockOut }: { lang: Lang; onClockOut: () =>
             <input className="field" placeholder={es ? "Nombre" : "Name"} value={name} onChange={(event) => setName(event.target.value)} data-testid="staff-name" />
             <input className="field" placeholder={es ? "Puesto" : "Role"} value={role} onChange={(event) => setRole(event.target.value)} />
             <input className="field" placeholder={es ? "Código (12+)" : "Code (12+)"} value={code} onChange={(event) => setCode(event.target.value)} data-testid="staff-code" />
-            <button
-              type="button"
-              className="btn-blue text-xs"
-              disabled={name.trim().length < 2 || code.trim().length < 12}
-              onClick={() => {
-                void api("/api/staff/manage", { method: "POST", body: JSON.stringify({ name, role, code }) }).then(() => {
-                  setName("");
-                  setCode("");
-                  setMessage(es ? "Persona agregada." : "Person added.");
-                  return reload();
-                });
-              }}
-              data-testid="staff-add"
-            >
+            <button type="button" className="btn-blue text-xs" disabled={busy || name.trim().length < 2 || code.trim().length < 12} onClick={() => void addPerson()} data-testid="staff-add">
               {es ? "Agregar" : "Add"}
             </button>
           </div>
           <ul className="mt-3 space-y-2">
-            {(floor.roster ?? []).map((person) => (
-              <li key={person.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 p-2 text-xs">
-                <span className="font-bold">{person.name}</span>
-                <span className="text-slate-500">{person.role}</span>
-                <span>{person.hasCode ? (es ? "con código" : "has code") : es ? "sin código" : "no code"}</span>
-                <span>${(person.tipCents / 100).toFixed(2)}</span>
-                <input className="field w-28" placeholder={es ? "Nuevo código" : "New code"} value={resetCode[person.id] ?? ""} onChange={(event) => setResetCode((current) => ({ ...current, [person.id]: event.target.value }))} data-testid={`reset-${person.id}`} />
-                <button
-                  type="button"
-                  className="btn-ghost text-[11px]"
-                  onClick={() => {
-                    void api(`/api/staff/manage/${person.id}`, { method: "PATCH", body: JSON.stringify({ code: resetCode[person.id] ?? "" }) }).then(() => {
-                      setResetCode((current) => ({ ...current, [person.id]: "" }));
-                      return reload();
-                    });
-                  }}
-                >
-                  {es ? "Guardar código" : "Save code"}
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost text-[11px]"
-                  onClick={() => {
-                    void api(`/api/staff/manage/${person.id}`, { method: "PATCH", body: JSON.stringify({ active: !person.active }) }).then(reload);
-                  }}
-                >
-                  {person.active ? (es ? "Desactivar" : "Deactivate") : es ? "Activar" : "Activate"}
-                </button>
-              </li>
-            ))}
+            {(floor?.roster ?? []).map((person) => {
+              const draft = resetCode[person.id] ?? "";
+              return (
+                <li key={person.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 p-2 text-xs">
+                  <span className="font-bold">{person.name}</span>
+                  <span className="text-slate-500">{person.role}</span>
+                  <span>{person.hasCode ? (es ? "con código" : "has code") : es ? "sin código" : "no code"}</span>
+                  <span>${(person.tipCents / 100).toFixed(2)}</span>
+                  <input
+                    className="field w-36"
+                    placeholder={es ? "Nuevo código (12+)" : "New code (12+)"}
+                    value={draft}
+                    onChange={(event) => setResetCode((current) => ({ ...current, [person.id]: event.target.value }))}
+                    data-testid={`reset-${person.id}`}
+                  />
+                  <button type="button" className="btn-ghost text-[11px]" disabled={busy || draft.trim().length < 12} onClick={() => void saveCode(person)} data-testid={`save-code-${person.id}`}>
+                    {es ? "Guardar código" : "Save code"}
+                  </button>
+                  <button type="button" className="btn-ghost text-[11px]" disabled={busy} onClick={() => void toggleActive(person)}>
+                    {person.active ? (es ? "Desactivar" : "Deactivate") : es ? "Activar" : "Activate"}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
-          {message ? <p className="mt-2 text-xs font-semibold text-emerald-800">{message}</p> : null}
+          {!floor && managerUnlocked ? <p className="mt-2 text-xs text-slate-500">{t(lang, "staffFloorError")}</p> : null}
+          {message ? <p className="mt-2 text-xs font-semibold text-emerald-800" data-testid="floor-message">{message}</p> : null}
         </div>
       ) : null}
     </div>
