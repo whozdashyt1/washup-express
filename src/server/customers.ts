@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { SIGNUP_BONUS_POINTS, type Scent } from "@/lib/constants";
 import { newId, sql, withTransaction, type QueryFn } from "./db";
+import type { Row as CustomerRow } from "./serialize";
 import { ApiError } from "./errors";
 import { serializeCustomer, summarizeCustomer, type Row } from "./serialize";
 
@@ -109,12 +110,45 @@ export async function listCustomers(owner: string) {
 export async function updateProfile(
   owner: string,
   persona: string,
-  input: { isParked?: boolean; selectedBay?: number; vehicleMake?: string; vehicleColor?: string; fragranceScent?: Scent },
+  input: {
+    isParked?: boolean;
+    selectedBay?: number;
+    vehicleMake?: string;
+    vehicleColor?: string;
+    fragranceScent?: Scent;
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    email?: string;
+    plate?: string;
+    smsConsent?: boolean;
+  },
 ) {
   const row = await ownedCustomer(owner, persona);
   if (!row) throw new ApiError(404, "NOT_FOUND");
+  const firstName = input.firstName !== undefined ? input.firstName.trim() : String(row.first_name || "");
+  const lastName = input.lastName !== undefined ? input.lastName.trim() : String(row.last_name || "");
+  const phone = input.phone !== undefined ? input.phone.replace(/\D/g, "") : String(row.phone || "");
+  const email = input.email !== undefined ? input.email.trim().toLowerCase() : String(row.email || "");
+  const plate = input.plate !== undefined ? input.plate.trim().toUpperCase() : String(row.plate || "");
+  if (input.firstName !== undefined && firstName.length < 1) throw new ApiError(400, "NEED_NAME");
+  if (input.lastName !== undefined && lastName.length < 1) throw new ApiError(400, "NEED_NAME");
+  if (input.phone !== undefined && phone.length !== 10) throw new ApiError(400, "NEED_CONTACT");
+  if (input.email !== undefined && email && !email.includes("@")) throw new ApiError(400, "NEED_CONTACT");
+  if (plate.length > 20) throw new ApiError(400, "INVALID");
+  if (input.phone !== undefined && phone !== String(row.phone || "")) {
+    const taken = await sql<CustomerRow>("select id from customers where is_sample = false and phone = $1 and id <> $2", [phone, row.id]);
+    if (taken.length) throw new ApiError(409, "ALREADY_ENROLLED");
+  }
+  if (input.email !== undefined && email && email !== String(row.email || "").toLowerCase()) {
+    const taken = await sql<CustomerRow>("select id from customers where is_sample = false and lower(email) = $1 and id <> $2", [email, row.id]);
+    if (taken.length) throw new ApiError(409, "ALREADY_ENROLLED");
+  }
+  const fullName = `${firstName} ${lastName}`.trim() || String(row.name || "");
   await sql(
-    `update customers set is_parked = $2, selected_bay = $3, vehicle_make = $4, vehicle_color = $5, fragrance_scent = $6, updated_at = now()
+    `update customers set is_parked = $2, selected_bay = $3, vehicle_make = $4, vehicle_color = $5, fragrance_scent = $6,
+       first_name = $8, last_name = $9, name = $10, phone = $11, email = $12, plate = $13,
+       sms_consent = $14, updated_at = now()
      where id = $1 and owner_sub = $7`,
     [
       row.id,
@@ -124,6 +158,13 @@ export async function updateProfile(
       input.vehicleColor !== undefined ? input.vehicleColor.trim() : row.vehicle_color,
       input.fragranceScent ?? row.fragrance_scent,
       owner,
+      firstName,
+      lastName,
+      fullName,
+      phone,
+      email,
+      plate,
+      input.smsConsent ?? row.sms_consent,
     ],
   );
   return getCustomer(owner, persona);

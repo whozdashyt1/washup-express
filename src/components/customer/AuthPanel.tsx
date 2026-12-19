@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { PLANS, planPriceLabel, type Lang } from "@/lib/constants";
-import { planName } from "@/lib/copy";
+import { formatPhone, type Lang } from "@/lib/constants";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import type { BayDTO, CustomerDTO, NoticeDTO } from "@/lib/types";
+import { PortalLink } from "./PortalLink";
 
 export function AuthPanel({
   lang,
@@ -16,12 +16,13 @@ export function AuthPanel({
   onSignedIn: (session: { customer: CustomerDTO; bay: BayDTO | null; notices: NoticeDTO[] }) => void;
 }) {
   const [mode, setMode] = useState<"signup" | "signin">("signup");
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [plate, setPlate] = useState("");
-  const [planId, setPlanId] = useState("rewards");
   const [password, setPassword] = useState("");
+  const [smsConsent, setSmsConsent] = useState(false);
   const [contact, setContact] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -32,7 +33,10 @@ export function AuthPanel({
     setError("");
     try {
       const path = mode === "signup" ? "/api/auth/signup" : "/api/auth/signin";
-      const body = mode === "signup" ? { name, phone, email, plate, planId, password } : { contact, password };
+      const body =
+        mode === "signup"
+          ? { firstName, lastName, phone, email, plate, planId: "rewards", password, smsConsent }
+          : { contact, password };
       const data = await api<{ customer: CustomerDTO; bay?: BayDTO | null; notices?: NoticeDTO[] }>(path, { method: "POST", body: JSON.stringify(body) });
       onSignedIn({ customer: data.customer, bay: data.bay ?? null, notices: data.notices ?? [] });
     } catch (reason) {
@@ -41,7 +45,8 @@ export function AuthPanel({
       else if (code === "AUTH_FAILED") setError(es ? "Ese teléfono, correo o contraseña no coincide." : "That phone, email, or password does not match.");
       else if (code === "TOO_MANY_ATTEMPTS") setError(es ? "Demasiados intentos. Espera unos minutos." : "Too many attempts. Wait a few minutes and try again.");
       else if (code === "NEED_PASSWORD") setError(es ? "Usa una contraseña de al menos 8 caracteres." : "Use a password of at least 8 characters.");
-      else if (code === "NEED_CONTACT" || code === "NEED_NAME") setError(es ? "Escribe tu nombre y un teléfono o correo." : "Enter your name and a phone number or email.");
+      else if (code === "NEED_SMS_CONSENT") setError(es ? "Acepta los mensajes de texto para crear la cuenta." : "Agree to transactional text messages to create the account.");
+      else if (code === "NEED_CONTACT" || code === "NEED_NAME") setError(es ? "Escribe nombre, apellido y un teléfono de 10 dígitos." : "Enter first name, last name, and a 10-digit phone number.");
       else setError(t(lang, "errGeneric"));
     } finally {
       setWorking(false);
@@ -54,8 +59,8 @@ export function AuthPanel({
         <h2 className="text-base font-extrabold">{es ? "Tu cuenta WashUp" : "Your WashUp account"}</h2>
         <p className="mt-1 text-xs text-sky-100">
           {es
-            ? "Regístrate con tu teléfono o correo y una contraseña. Tu sesión se queda en este teléfono."
-            : "Sign up with your phone or email and a password. Your session stays on this phone."}
+            ? "Regístrate con tu nombre, teléfono y una contraseña. También puedes entrar con teléfono o correo."
+            : "Sign up with your name, phone, and a password. Sign in with your phone or email."}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -68,36 +73,54 @@ export function AuthPanel({
       </div>
       {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{error}</p> : null}
       {mode === "signup" ? (
-        <div className="card space-y-2">
-          <input className="field" placeholder={es ? "Nombre" : "Name"} value={name} onChange={(event) => setName(event.target.value)} data-testid="signup-name" />
-          <input className="field" inputMode="tel" placeholder={es ? "Teléfono" : "Phone"} value={phone} onChange={(event) => setPhone(event.target.value)} data-testid="signup-phone" />
-          <input className="field" inputMode="email" placeholder={es ? "Correo" : "Email"} value={email} onChange={(event) => setEmail(event.target.value)} data-testid="signup-email" />
-          <input className="field uppercase" placeholder={es ? "Placa (opcional)" : "License plate (optional)"} value={plate} onChange={(event) => setPlate(event.target.value)} data-testid="signup-plate" />
-          <input className="field" type="password" autoComplete="new-password" placeholder={es ? "Contraseña (8+ caracteres)" : "Password (8+ characters)"} value={password} onChange={(event) => setPassword(event.target.value)} data-testid="signup-password" />
-          <label className="block text-xs font-bold text-slate-600">
-            {es ? "Plan" : "Plan"}
-            <select className="field mt-1" value={planId} onChange={(event) => setPlanId(event.target.value)} data-testid="signup-plan">
-              <option value="rewards">{es ? "WashUp Rewards (gratis, puntos 1x)" : "WashUp Rewards (free, 1x points)"}</option>
-              {PLANS.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {planName(plan.id, lang)} · {planPriceLabel(plan.monthlyCents, plan.singleCents, lang)}
-                </option>
-              ))}
-            </select>
+        <form
+          className="card space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <input className="field" placeholder={es ? "Nombre" : "First name"} value={firstName} onChange={(event) => setFirstName(event.target.value)} data-testid="signup-first-name" required />
+            <input className="field" placeholder={es ? "Apellido" : "Last name"} value={lastName} onChange={(event) => setLastName(event.target.value)} data-testid="signup-last-name" required />
+          </div>
+          <input className="field" inputMode="tel" placeholder="(000) 000-0000" value={phone} onChange={(event) => setPhone(formatPhone(event.target.value))} data-testid="signup-phone" required />
+          <input className="field" inputMode="email" placeholder="email@gmail.com" value={email} onChange={(event) => setEmail(event.target.value)} data-testid="signup-email" />
+          <input className="field uppercase" maxLength={20} placeholder={es ? "Código de barras o placa (opcional)" : "Barcode or license plate (optional)"} value={plate} onChange={(event) => setPlate(event.target.value.slice(0, 20))} data-testid="signup-plate" />
+          <input className="field" type="password" autoComplete="new-password" placeholder={es ? "Contraseña (8+ caracteres)" : "Password (8+ characters)"} value={password} onChange={(event) => setPassword(event.target.value)} data-testid="signup-password" required />
+          <p className="text-[11px] leading-snug text-slate-600">
+            {es
+              ? "La cuenta nueva empieza en WashUp Rewards. Los planes ilimitados se compran en el portal Micrologic."
+              : "A new account starts on WashUp Rewards. Unlimited plans are purchased in the Micrologic portal."}
+          </p>
+          <label className="flex items-start gap-2 text-[11px] leading-snug text-slate-600">
+            <input className="mt-0.5" type="checkbox" checked={smsConsent} onChange={(event) => setSmsConsent(event.target.checked)} data-testid="signup-sms" required />
+            <span>
+              {es
+                ? "Acepto recibir mensajes transaccionales de WashUp Express Car Wash al teléfono de arriba. Pueden aplicar tarifas de datos. Responde STOP para cancelar."
+                : "I agree to receive transactional messages from WashUp Express Car Wash, at the phone number above. Data rates may apply, reply STOP to opt-out."}
+            </span>
           </label>
-          <button type="button" className="btn-green w-full" disabled={working} onClick={submit} data-testid="signup-submit">
+          <button type="submit" className="btn-green w-full" disabled={working || !smsConsent} data-testid="signup-submit">
             {working ? t(lang, "working") : es ? "Crear mi cuenta" : "Create my account"}
           </button>
-        </div>
+        </form>
       ) : (
-        <div className="card space-y-2">
+        <form
+          className="card space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
           <input className="field" placeholder={es ? "Teléfono o correo" : "Phone or email"} value={contact} onChange={(event) => setContact(event.target.value)} data-testid="signin-contact" />
           <input className="field" type="password" autoComplete="current-password" placeholder={es ? "Contraseña" : "Password"} value={password} onChange={(event) => setPassword(event.target.value)} data-testid="signin-password" />
-          <button type="button" className="btn-blue w-full" disabled={working} onClick={submit} data-testid="signin-submit">
+          <button type="submit" className="btn-blue w-full" disabled={working} data-testid="signin-submit">
             {working ? t(lang, "working") : es ? "Entrar" : "Sign in"}
           </button>
-        </div>
+        </form>
       )}
+      <PortalLink lang={lang} />
     </div>
   );
 }

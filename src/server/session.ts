@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { PLANS, SIGNUP_BONUS_POINTS } from "@/lib/constants";
+import { SIGNUP_BONUS_POINTS } from "@/lib/constants";
 import { newId, sql } from "./db";
 import { ApiError } from "./errors";
 import { code, getCustomer } from "./customers";
@@ -68,21 +68,28 @@ export async function currentCustomer(request: Request) {
 }
 
 export async function signup(input: {
-  name: string;
+  firstName: string;
+  lastName: string;
   phone: string;
   email: string;
   plate: string;
   planId: string;
   password: string;
+  smsConsent: boolean;
 }) {
-  const name = input.name.trim();
+  const firstName = input.firstName.trim();
+  const lastName = input.lastName.trim();
+  const name = `${firstName} ${lastName}`.trim();
   const email = input.email.trim().toLowerCase();
   const phone = digits(input.phone);
   const plate = input.plate.trim().toUpperCase();
   const password = input.password;
-  if (name.length < 2) throw new ApiError(400, "NEED_NAME");
+  if (firstName.length < 1 || lastName.length < 1) throw new ApiError(400, "NEED_NAME");
   if (password.length < 8) throw new ApiError(400, "NEED_PASSWORD");
-  if (phone.length < 7 && !email.includes("@")) throw new ApiError(400, "NEED_CONTACT");
+  if (phone.length !== 10) throw new ApiError(400, "NEED_CONTACT");
+  if (email && !email.includes("@")) throw new ApiError(400, "NEED_CONTACT");
+  if (plate.length > 20) throw new ApiError(400, "INVALID");
+  if (input.smsConsent !== true) throw new ApiError(400, "NEED_SMS_CONSENT");
   if (phone.length >= 7) {
     const taken = await sql<Row>("select id from customers where is_sample = false and phone = $1", [phone]);
     if (taken.length) throw new ApiError(409, "ALREADY_ENROLLED");
@@ -90,26 +97,26 @@ export async function signup(input: {
   if (email.includes("@")) {
     const taken = await sql<Row>("select id from customers where is_sample = false and lower(email) = $1", [email]);
     if (taken.length) throw new ApiError(409, "ALREADY_ENROLLED");
+  } else if (email) {
+    throw new ApiError(400, "NEED_CONTACT");
   }
 
-  const express = PLANS.find((plan) => plan.id === input.planId);
-  const rewards = input.planId === "rewards" || !express;
   const id = newId();
   const owner = `acct:${id}`;
-  const planName = express ? (express.id === "ultimate" ? "Ultimate WashUp" : express.id === "deluxe" ? "Deluxe Detail" : express.id === "shine" ? "Shine & Go" : "Quick Splash") : "";
-  const freeWashCode = rewards ? code("FREE-QS") : null;
+  const planName = "";
+  const freeWashCode = code("FREE-QS");
   const referral = `WUP-${name.replace(/[^A-Za-z]/g, "").slice(0, 6).toUpperCase() || "MEMBER"}${id.slice(0, 4).toUpperCase()}`;
   const passwordHash = await hashPassword(password);
 
   await sql(
     `insert into customers (
-      id, slug, persona, owner_sub, name, phone, email, plate, tier, enrolled, points,
+      id, slug, persona, owner_sub, name, first_name, last_name, phone, email, plate, tier, enrolled, points,
       membership_status, plan_name, plan_price_cents, single_wash_price_cents, monthly_washes,
-      referral_code, free_wash_code, is_sample, password_hash
+      referral_code, free_wash_code, is_sample, password_hash, sms_consent
     ) values (
-      $1, $1, 'self', $2, $3, $4, $5, $6, $7, true, $8,
+      $1, $1, 'self', $2, $3, $16, $17, $4, $5, $6, $7, true, $8,
       $9, $10, $11, $12, 0,
-      $13, $14, false, $15
+      $13, $14, false, $15, true
     )`,
     [
       id,
@@ -118,18 +125,20 @@ export async function signup(input: {
       phone,
       email,
       plate,
-      rewards ? "REWARDS" : "EXPRESS",
-      rewards ? SIGNUP_BONUS_POINTS : 0,
-      rewards ? "NONE" : "ACTIVE",
+      "REWARDS",
+      SIGNUP_BONUS_POINTS,
+      "NONE",
       planName,
-      express?.monthlyCents ?? 0,
-      express?.singleCents ?? 0,
+      0,
+      0,
       referral,
       freeWashCode,
       passwordHash,
+      firstName,
+      lastName,
     ],
   );
-  if (rewards) {
+  {
     await sql(`insert into ledger_entries (id, customer_id, label_key, points) values ($1, $2, 'ledger.signup', $3)`, [
       newId(),
       id,

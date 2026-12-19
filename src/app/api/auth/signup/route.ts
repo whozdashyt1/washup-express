@@ -7,12 +7,14 @@ import { guardSignup, noteSignup } from "@/server/throttle";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  name: z.string().min(2).max(80),
-  phone: z.string().max(20).optional().default(""),
+  firstName: z.string().min(1).max(40),
+  lastName: z.string().min(1).max(40),
+  phone: z.string().min(10).max(20),
   email: z.string().max(120).optional().default(""),
-  plate: z.string().max(12).optional().default(""),
+  plate: z.string().max(20).optional().default(""),
   planId: z.string().min(1),
   password: z.string().min(8).max(128),
+  smsConsent: z.literal(true),
 });
 
 export async function POST(request: Request) {
