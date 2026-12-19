@@ -1030,7 +1030,8 @@
       carMake: "Toyota Camry",
       carColor: "White",
       fragranceScent: "Cherry Scent",
-      usedAnnualOffers: { "50": false, "30": false, "15": false },
+      usedAnnualOffers: { "50": false, "25": false, "15": false },
+      retentionOfferHistory: { "15": [], "25": [], "50": [] },
       membershipStatus: "Active", // 'Active' | 'Paused (2 mo)' | 'Cancelled'
       vouchers: [
         { id: "V1", title: "Free Air Fragrance Bottle Use", code: "WUP-AIR92", used: false }
@@ -1099,7 +1100,28 @@
     function restoreState() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) Object.assign(state, JSON.parse(saved));
+        const savedState = saved ? JSON.parse(saved) : null;
+        if (savedState) Object.assign(state, savedState);
+        const legacyUsedOffers = state.usedAnnualOffers || {};
+        const rawOfferHistory = savedState && savedState.retentionOfferHistory;
+        const validHistory = rawOfferHistory && typeof rawOfferHistory === "object" && !Array.isArray(rawOfferHistory);
+        state.retentionOfferHistory = validHistory ? rawOfferHistory : { "15": [], "25": [], "50": [] };
+        ["15", "25", "50"].forEach(key => {
+          const timestamps = state.retentionOfferHistory[key];
+          state.retentionOfferHistory[key] = Array.isArray(timestamps)
+            ? timestamps.filter(timestamp => Number.isFinite(timestamp) && timestamp > 0)
+            : [];
+        });
+        if (!validHistory) {
+          const migrationTime = Date.now();
+          if (legacyUsedOffers["15"]) state.retentionOfferHistory["15"].push(migrationTime);
+          if (legacyUsedOffers["30"] || legacyUsedOffers["25"]) state.retentionOfferHistory["25"].push(migrationTime);
+          if (legacyUsedOffers["50"]) state.retentionOfferHistory["50"].push(migrationTime);
+        }
+        state.usedAnnualOffers = {};
+        ["15", "25", "50"].forEach(key => {
+          state.usedAnnualOffers[key] = !isAnnualOfferAvailable(key);
+        });
         if (typeof state.name !== "string") state.name = "";
         if (typeof state.email !== "string") state.email = "";
         if (!["memberQuestion", "tierChoice", "profile", "clubProfile"].includes(state.signupStep)) state.signupStep = "memberQuestion";
@@ -1567,7 +1589,6 @@
         state.monthlyDryUsed = 0;
         state.dailyMemberVisitAwarded = false;
         state.membershipStatus = "Active";
-        state.usedAnnualOffers = { "50": false, "30": false, "15": false };
         state.ledger = [
           { label: "Monthly Renewal Bonus (Express 2x)", pts: "+400", time: "2 days ago" },
           { label: "Associate Hand Dry ($12 x 2x)", pts: "+240", time: "5 days ago" },
@@ -2085,94 +2106,72 @@
       createTicket({ kind: "popcorn", title: "Popcorn pickup ×" + requestedQuantity + (memberFree ? " (member included)" : " (" + cost + " pts)") });
     }
 
-    // 3-Step Cancellation Save & Pause Flow
+    const ANNUAL_OFFER_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
+
+    function isAnnualOfferAvailable(key, now = Date.now()) {
+      const history = state.retentionOfferHistory && state.retentionOfferHistory[key];
+      return !Array.isArray(history) || !history.some(timestamp => timestamp > now - ANNUAL_OFFER_WINDOW_MS);
+    }
+
+    function recordSaveOfferPresentation(offer, now = Date.now()) {
+      if (!offer || !offer.tierKey) return;
+      if (!Array.isArray(state.cancelDraft.presentedOfferIds)) state.cancelDraft.presentedOfferIds = [];
+      if (state.cancelDraft.presentedOfferIds.includes(offer.id)) return;
+      if (!isAnnualOfferAvailable(offer.tierKey, now)) {
+        state.cancelDraft.offerIndex += 1;
+        return;
+      }
+      if (!Array.isArray(state.retentionOfferHistory[offer.tierKey])) state.retentionOfferHistory[offer.tierKey] = [];
+      state.retentionOfferHistory[offer.tierKey].push(now);
+      state.usedAnnualOffers[offer.tierKey] = true;
+      state.cancelDraft.presentedOfferIds.push(offer.id);
+      persistState();
+    }
+
+    function syncAnnualOfferAvailability(now = Date.now()) {
+      ["15", "25", "50"].forEach(key => {
+        state.usedAnnualOffers[key] = !isAnnualOfferAvailable(key, now);
+      });
+    }
+
+    // Cancellation retention ladder; each percentage is limited by its own rolling year.
     function openCancelFlow() {
-      state.cancelDraft = { step: "reason", reason: "price", offerIndex: 0, offersSequence: [] };
+      state.cancelDraft = { step: "reason", reason: "price", offerIndex: 0, offersSequence: [], presentedOfferIds: [] };
       renderCancelModal();
       document.getElementById("modalOverlay").classList.remove("hidden");
     }
 
     function buildSaveOffers(reason) {
-      const seq = [];
-      if (reason === "unused" || reason === "moving") {
-        seq.push({
-          id: "pause",
-          badge: "Recommended for You",
-          title: "Pause Your Membership (1–3 Months) — $0/mo",
-          desc: "Keep your current monthly rate and Express Loyalty 2x status frozen until you're ready to wash again.",
-          actionText: "Pause for 2 Months ($0)"
-        });
-      }
-      if (reason === "vehicle") {
-        seq.push({
-          id: "transfer",
-          badge: "Free Instant Switch",
-          title: "Transfer Plan to Your New Vehicle",
-          desc: "Same rate, new plate in WashAssist — no re-enrollment fee.",
-          actionText: "Keep & Transfer Plate"
-        });
-      }
-      if (reason === "quality") {
-        seq.push({
-          id: "rewash",
-          badge: "Manager Guarantee",
-          title: "Free Re-Wash + Manager Follow-Up",
-          desc: "We'll notify the site lead right now and credit an Ultimate re-wash on your account.",
-          actionText: "Claim Free Re-Wash & Stay"
-        });
-      }
-
-      // 3-step discount ladder with strict 1x per year per discount tier check
-      const tiers = [
-        { key: "50", pct: 50, fallbackTitle: "Downgrade to Quick Splash ($19.99/mo)", fallbackDesc: "Already used your 1x/year 50% off offer — save $20/mo by dropping to Quick Splash Unlimited." },
-        { key: "30", pct: 30, fallbackTitle: "Free Rims Cleaning Credit ($5 Value)", fallbackDesc: "Already used your 1x/year 30% off offer — stay active and get a complimentary Rims Cleaning detail." },
-        { key: "15", pct: 15, fallbackTitle: "Pause 1 Month Instead ($0/mo)", fallbackDesc: "Already used your 1x/year 15% off offer — take 1 free pause month before cancelling." }
-      ];
-
-      tiers.forEach((tier) => {
-        if (!state.usedAnnualOffers[tier.key]) {
-          const newPrice = (state.planPrice * (1 - tier.pct / 100)).toFixed(2);
-          seq.push({
-            id: "off_" + tier.key,
-            tierKey: tier.key,
-            badge: "Save Offer (1x/Year Eligible)",
-            title: "Stay for " + tier.pct + "% Off Next Month ($" + newPrice + ")",
-            desc: "Keep your Express Loyalty 2x points and unlimited washes for $" + newPrice + " next cycle (limit 1 per year).",
-            actionText: "Claim " + tier.pct + "% Off & Stay"
-          });
-        } else {
-          seq.push({
-            id: "alt_" + tier.key,
-            badge: tier.pct + "% Off Already Used This Year",
-            title: tier.fallbackTitle,
-            desc: tier.fallbackDesc,
-            actionText: "Accept Offer & Stay"
-          });
-        }
+      return ["15", "25", "50"].filter(key => isAnnualOfferAvailable(key)).map(key => {
+        const pct = Number(key);
+        const newPrice = (state.planPrice * (1 - pct / 100)).toFixed(2);
+        return {
+          id: "off_" + key,
+          tierKey: key,
+          badge: "Save Offer (1x per 365 days)",
+          title: "Stay for " + pct + "% Off Next Month ($" + newPrice + ")",
+          desc: "Keep your Express Loyalty 2x points and unlimited washes for the displayed demo price next cycle.",
+          actionText: "Claim " + pct + "% Off & Stay"
+        };
       });
-
-      // Guarantee at least 3 offers shown before final cancel
-      return seq.slice(0, 3);
     }
 
     function startOfferLadder() {
       const sel = document.getElementById("cancelReasonSelect");
       const reason = sel ? sel.value : "price";
+      syncAnnualOfferAvailability();
       state.cancelDraft.reason = reason;
       state.cancelDraft.offersSequence = buildSaveOffers(reason);
       state.cancelDraft.offerIndex = 0;
-      state.cancelDraft.step = "offer";
+      state.cancelDraft.presentedOfferIds = [];
+      state.cancelDraft.step = state.cancelDraft.offersSequence.length ? "offer" : "final";
       renderCancelModal();
     }
 
     function acceptSaveOffer() {
       const offer = state.cancelDraft.offersSequence[state.cancelDraft.offerIndex];
-      if (offer.tierKey) {
-        state.usedAnnualOffers[offer.tierKey] = true;
-      }
-      if (offer.id === "pause" || offer.id === "alt_15") {
-        state.membershipStatus = "Paused (1–2 mo)";
-      }
+      if (!offer || !offer.tierKey || !state.cancelDraft.presentedOfferIds.includes(offer.id)) return;
+      state.membershipStatus = "Active";
       logEvent("Retention Save SUCCESS: Member accepted '" + offer.title + "' (reason: " + state.cancelDraft.reason + ").");
       state.tickets.unshift({
         id: "S-" + Math.floor(200 + Math.random() * 700),
@@ -2191,22 +2190,18 @@
     }
 
     function declineSaveOffer() {
-      if (state.cancelDraft.offerIndex + 1 < state.cancelDraft.offersSequence.length) {
-        state.cancelDraft.offerIndex += 1;
-        renderCancelModal();
-      } else {
-        state.cancelDraft.step = "final";
-        renderCancelModal();
-      }
+      state.cancelDraft.offerIndex += 1;
+      state.cancelDraft.step = state.cancelDraft.offerIndex < state.cancelDraft.offersSequence.length ? "offer" : "final";
+      renderCancelModal();
     }
 
     function confirmFinalCancel() {
       state.membershipStatus = "Cancelled";
-      logEvent("Membership CANCELLED after declining all 3 save offers. Syncing cancellation to WashAssist.");
+      logEvent("Membership CANCELLED after all currently eligible retention offers were declined. Syncing cancellation to WashAssist.");
       state.tickets.unshift({
         id: "C-" + Math.floor(300 + Math.random() * 600),
         kind: "alert",
-        title: "Member Cancelled After 3 Save Offers (" + state.cancelDraft.reason + ")",
+        title: "Member Cancelled After Retention Offers (" + state.cancelDraft.reason + ")",
         price: "Action",
         paid: false,
         location: "WashAssist Portal",
@@ -2223,6 +2218,20 @@
       const box = document.getElementById("modalBox");
       const d = state.cancelDraft;
       const totalVal = state.monthlyWashes * state.singleWashPrice;
+      if (!Array.isArray(d.presentedOfferIds)) d.presentedOfferIds = [];
+      if (d.step === "offer") {
+        while (d.offerIndex < d.offersSequence.length) {
+          const currentOffer = d.offersSequence[d.offerIndex];
+          if (d.presentedOfferIds.includes(currentOffer.id)) break;
+          if (!isAnnualOfferAvailable(currentOffer.tierKey)) {
+            d.offerIndex += 1;
+            continue;
+          }
+          recordSaveOfferPresentation(currentOffer);
+          if (d.presentedOfferIds.includes(currentOffer.id)) break;
+        }
+        if (d.offerIndex >= d.offersSequence.length) d.step = "final";
+      }
 
       if (d.step === "reason") {
         box.innerHTML = `
@@ -2249,9 +2258,9 @@
             </div>
             <div class="p-2.5 rounded-xl bg-slate-100 text-xs text-slate-600">
               Annual Save Limits Left:
-              <strong>50% Off:</strong> ${state.usedAnnualOffers["50"] ? "Used" : "Available"} &bull;
-              <strong>30% Off:</strong> ${state.usedAnnualOffers["30"] ? "Used" : "Available"} &bull;
-              <strong>15% Off:</strong> ${state.usedAnnualOffers["15"] ? "Used" : "Available"}
+              <strong>15% Off:</strong> ${state.usedAnnualOffers["15"] ? "Used" : "Available"} &bull;
+              <strong>25% Off:</strong> ${state.usedAnnualOffers["25"] ? "Used" : "Available"} &bull;
+              <strong>50% Off:</strong> ${state.usedAnnualOffers["50"] ? "Used" : "Available"}
             </div>
             <button type="button" onclick="startOfferLadder()" class="w-full py-3 rounded-xl bg-[#0B4F9C] text-white font-bold text-sm">Continue</button>
           </div>
@@ -2284,7 +2293,7 @@
         box.innerHTML = `
           <div class="bg-rose-900 text-white p-4 flex items-center justify-between">
             <div>
-              <div class="text-xs text-rose-200 font-semibold">All 3 Save Attempts Completed</div>
+              <div class="text-xs text-rose-200 font-semibold">All Eligible Save Offers Completed</div>
               <h3 class="text-base font-extrabold">Confirm Cancellation</h3>
             </div>
             <button type="button" onclick="closeModal()" class="text-xs px-2.5 py-1 rounded-lg bg-white/15">Never Mind</button>
@@ -2971,9 +2980,9 @@
           : t("ruleGuest");
 
       document.getElementById("ruleSaveInfo").innerHTML = `
-        50% Off: <strong>${state.usedAnnualOffers["50"] ? t("annualUsed") : t("annualReady")}</strong> &bull;
-        30% Off: <strong>${state.usedAnnualOffers["30"] ? t("annualUsed") : t("annualReady")}</strong> &bull;
-        15% Off: <strong>${state.usedAnnualOffers["15"] ? t("annualUsed") : t("annualReady")}</strong>
+        15% Off: <strong>${state.usedAnnualOffers["15"] ? t("annualUsed") : t("annualReady")}</strong> &bull;
+        25% Off: <strong>${state.usedAnnualOffers["25"] ? t("annualUsed") : t("annualReady")}</strong> &bull;
+        50% Off: <strong>${state.usedAnnualOffers["50"] ? t("annualUsed") : t("annualReady")}</strong>
       `;
 
       document.getElementById("eventFeed").innerHTML = state.events.map(e => `<li>${e}</li>`).join("");
@@ -3035,6 +3044,7 @@
 
     function render() {
       document.documentElement.lang = state.lang;
+      syncAnnualOfferAvailability();
       // Persona buttons
       ["new", "rewards", "express"].forEach(p => {
         const el = document.getElementById("pBtn-" + p);
