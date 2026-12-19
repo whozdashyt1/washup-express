@@ -35,7 +35,6 @@ export function StaffConsole() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [unlocked, setUnlocked] = useState(false);
-  const [checked, setChecked] = useState(false);
   const [boothCode, setBoothCode] = useState("");
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
@@ -46,15 +45,18 @@ export function StaffConsole() {
   const onDuty = unlocked || Boolean(shift);
 
   useEffect(() => {
+    let cancelled = false;
     Promise.all([
       api("/api/staff/session").then(() => true).catch(() => false),
       api<{ shift: { id: string; name: string } | null }>("/api/staff/shift").then((data) => data.shift).catch(() => null),
-    ])
-      .then(([manager, next]) => {
-        setUnlocked(manager);
-        setShift(next);
-      })
-      .finally(() => setChecked(true));
+    ]).then(([manager, next]) => {
+      if (cancelled) return;
+      setUnlocked(manager);
+      setShift(next);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -222,12 +224,13 @@ export function StaffConsole() {
   return (
     <div className="min-h-dvh" data-testid="staff-console">
       <SiteHeader lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
-      {!checked || !onDuty ? (
+      {!onDuty ? (
         <main className="mx-auto grid max-w-3xl gap-3 px-3 py-8 sm:grid-cols-2">
           <form
             className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
             onSubmit={(event) => {
               event.preventDefault();
+              if (busyId === "clock" || pin.trim().length < 4) return;
               void clockIn();
             }}
           >
@@ -242,7 +245,7 @@ export function StaffConsole() {
                 {showPin ? (lang === "es" ? "Ocultar" : "Hide") : lang === "es" ? "Ver" : "Show"}
               </button>
             </div>
-            <button type="submit" className="btn-blue mt-3 w-full" disabled={!checked || busyId === "clock" || pin.trim().length < 4} data-testid="clock-in">
+            <button type="submit" className="btn-blue mt-3 w-full" disabled={busyId === "clock" || pin.trim().length < 4} data-testid="clock-in">
               {lang === "es" ? "Fichar entrada" : "Clock in"}
             </button>
           </form>
@@ -250,6 +253,7 @@ export function StaffConsole() {
             className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
             onSubmit={(event) => {
               event.preventDefault();
+              if (busyId === "booth" || cleanedBoothCode(boothCode).length < 16) return;
               void unlockBooth();
             }}
           >
@@ -264,7 +268,7 @@ export function StaffConsole() {
                 {showBooth ? (lang === "es" ? "Ocultar" : "Hide") : lang === "es" ? "Ver" : "Show"}
               </button>
             </div>
-            <button type="submit" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || cleanedBoothCode(boothCode).length < 16} data-testid="booth-unlock">
+            <button type="submit" className="btn-ghost mt-3 w-full" disabled={busyId === "booth" || cleanedBoothCode(boothCode).length < 16} data-testid="booth-unlock">
               {lang === "es" ? "Abrir gerencia" : "Open manager"}
             </button>
           </form>
