@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { detailById, type AlertId, type DetailId, type SaveReason, type Scent, type SupplyId } from "@/lib/constants";
+import { type AlertId, type SaveReason, type Scent, type SupplyId } from "@/lib/constants";
+import { isExpressMember, quoteDetailOrder, type DetailAddonId, type DetailBundleId } from "@/lib/detailMenu";
 import { api, RequestError } from "@/lib/api";
-import { formatLocation } from "@/lib/copy";
+import { formatLocation, serviceName } from "@/lib/copy";
 import { errorText, headerCap, headerTier, t } from "@/lib/i18n";
 import type { OfferSpec } from "@/lib/retention";
 import type { BayDTO, CustomerDTO, NoticeDTO } from "@/lib/types";
@@ -17,6 +18,8 @@ import { BayCard } from "./BayCard";
 import { HomePanel } from "./HomePanel";
 import { RewardsPanel } from "./RewardsPanel";
 import { ServicesPanel } from "./ServicesPanel";
+
+type DetailCheckout = { bundleId: DetailBundleId | null; addonIds: DetailAddonId[] };
 
 type Tab = "home" | "services" | "rewards" | "account";
 
@@ -38,7 +41,7 @@ export function CustomerApp() {
   const [make, setMake] = useState("");
   const [color, setColor] = useState("");
   const [scent, setScent] = useState<Scent>("Cherry Scent");
-  const [checkout, setCheckout] = useState<DetailId | null>(null);
+  const [checkout, setCheckout] = useState<DetailCheckout | null>(null);
   const [cancel, setCancel] = useState<CancelState | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [baySession, setBaySession] = useState<BayDTO | null>(null);
@@ -137,17 +140,22 @@ export function CustomerApp() {
     );
   }
 
-  function openDetail(id: DetailId) {
+  function openDetail(selection: DetailCheckout) {
     if (!parked && (!make.trim() || !color.trim())) {
       setError(t(lang, "errNeedVehicle"));
       return;
     }
-    setCheckout(id);
+    if (!selection.bundleId && selection.addonIds.length === 0) return;
+    setCheckout(selection);
   }
 
   async function payDetail() {
     if (!checkout) return;
-    await order({ type: "detail", serviceId: checkout });
+    await order({
+      type: "detail",
+      bundleId: checkout.bundleId ?? undefined,
+      addonIds: checkout.addonIds,
+    });
     setCheckout(null);
   }
 
@@ -208,7 +216,10 @@ export function CustomerApp() {
   }
 
   const locale = lang === "es" ? "es-MX" : "en-US";
-  const detail = checkout ? detailById(checkout) : null;
+  const expressMember = customer ? isExpressMember(customer.tier, customer.membershipStatus) : false;
+  const detailQuote = checkout
+    ? quoteDetailOrder({ bundleId: checkout.bundleId, addonIds: checkout.addonIds, expressMember })
+    : null;
   const locationLabel = formatLocation(lang, parked ? "bay" : "tunnel", parked ? { bay: String(bay) } : { color, make });
 
   return (
@@ -326,7 +337,7 @@ export function CustomerApp() {
                     onScent={setScent}
                     onSupply={(id: SupplyId) => order({ type: "supply", supplyId: id })}
                     onAlert={(id: AlertId) => order({ type: "alert", issue: id })}
-                    onDetail={openDetail}
+                    onDetailCheckout={openDetail}
                   />
                 ) : null}
                 {tab === "rewards" ? <RewardsPanel customer={customer} lang={lang} busy={busy} onRedeem={redeem} /> : null}
@@ -359,12 +370,20 @@ export function CustomerApp() {
         </section>
       </main>
 
-      {checkout && detail && customer ? (
+      {checkout && detailQuote && customer ? (
         <CheckoutModal
           customer={customer}
           lang={lang}
-          detailId={checkout}
-          price={detail.price}
+          lines={detailQuote.lines.map((line) => ({
+            id: line.id,
+            label: serviceName(line.id, lang),
+            charged: line.charged,
+            listPrice: line.listPrice,
+            memberDiscounted: line.memberDiscounted,
+          }))}
+          total={detailQuote.total}
+          memberSavings={detailQuote.memberSavings}
+          pointsEstimate={detailQuote.pointsEstimate}
           parked={parked}
           location={locationLabel}
           busy={busy}

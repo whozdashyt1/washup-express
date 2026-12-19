@@ -8,6 +8,7 @@ import {
   referralPoints,
 } from "@/lib/constants";
 import { formatLedger, formatTicketTitle } from "@/lib/copy";
+import { quoteDetailOrder } from "@/lib/detailMenu";
 import { buildSaveOfferSpecs, offerPausesMembership, presentOffer } from "@/lib/retention";
 import { pickAttendant } from "@/server/bays";
 
@@ -77,6 +78,34 @@ describe("retention ladder", () => {
   });
 });
 
+describe("detail your way pricing", () => {
+  it("applies tiered bundle and 10% add-on member discounts", () => {
+    const guest = quoteDetailOrder({
+      bundleId: "deluxe-detail-boost",
+      addonIds: ["bug-removal"],
+      expressMember: false,
+    });
+    expect(guest.total).toBe(49.99);
+    expect(guest.memberSavings).toBe(0);
+
+    const member = quoteDetailOrder({
+      bundleId: "deluxe-detail-boost",
+      addonIds: ["bug-removal"],
+      expressMember: true,
+    });
+    expect(member.total).toBe(42.99);
+    expect(member.memberSavings).toBe(7);
+    expect(member.lines.find((line) => line.id === "deluxe-detail-boost")?.charged).toBe(33.99);
+
+    const ultimate = quoteDetailOrder({ bundleId: "ultimate-washup-refresh", expressMember: true });
+    expect(ultimate.total).toBe(47.99);
+
+    const launch = quoteDetailOrder({ addonIds: ["quick-vac"], expressMember: true });
+    expect(launch.total).toBe(7.19);
+    expect(launch.launchSavings).toBe(2.01);
+  });
+});
+
 describe("prototype copy", () => {
   it("renders the seeded English ledger lines", () => {
     expect(formatLedger("en", "ledger.renewalBonus", {})).toBe("Monthly Renewal Bonus (Express 2x)");
@@ -103,5 +132,8 @@ describe("prototype copy", () => {
   it("translates a supply ticket without losing the scent", () => {
     expect(formatTicketTitle("en", "ticket.supply", { item: "fragrance", scent: "Cherry Scent" })).toBe("Supply: Car Air Fragrance — Cherry Scent");
     expect(formatTicketTitle("es", "ticket.alert", { issue: "towels" })).toBe("Alerta: Se necesitan más toallas");
+    expect(formatTicketTitle("en", "ticket.detail", { summary: "Deluxe Detail Boost + Bug Removal" })).toBe(
+      "Detail Your Way: Deluxe Detail Boost + Bug Removal",
+    );
   });
 });

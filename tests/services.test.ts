@@ -152,17 +152,25 @@ describe("orders and dispatch", () => {
   it("creates a detail request and awards points only after staff completes it", async () => {
     const detail = await placeOrder(OWNER, "express-sarah", {
       type: "detail",
-      serviceId: "rims",
+      bundleId: "deluxe-detail-boost",
+      addonIds: ["bug-removal"],
       isParked: true,
       selectedBay: 7,
     });
     expect(detail.pointsAwarded).toBe(0);
     expect(detail.customer.points).toBe(1420);
+    const queued = await listTickets({ kind: "detail" });
+    const detailTicket = queued.tickets.find((item) => item.publicId === detail.publicId);
+    expect(detailTicket?.priceLabel).toBe("$42.99");
+    expect(detailTicket?.titleParams.summary).toContain("Deluxe Detail Boost");
+    expect(detailTicket?.titleParams.summary).toContain("Bug Removal");
+    expect(detailTicket?.titleParams.amount).toBe("42.99");
     const staff = await sql<{ id: string }>("select id from staff_members where name = $1", ["Josh"]);
     await updateTicket(detail.publicId, { status: "IN_PROGRESS", assigneeId: staff[0].id });
     await updateTicket(detail.publicId, { status: "DONE" });
     const after = await getCustomer(OWNER, "express-sarah");
-    expect(after?.points).toBe(1720);
+    // Member: Deluxe $33.99 + Bug Removal $9.00 = $42.99 → 860 Express points
+    expect(after?.points).toBe(2280);
     const supply = await placeOrder(OWNER, "express-sarah", {
       type: "supply",
       supplyId: "fragrance",
@@ -177,7 +185,7 @@ describe("orders and dispatch", () => {
     await expect(
       placeOrder(OWNER, "express-sarah", {
         type: "detail",
-        serviceId: "carpet",
+        addonIds: ["floor-mats"],
         isParked: false,
         selectedBay: 7,
         vehicleMake: " ",

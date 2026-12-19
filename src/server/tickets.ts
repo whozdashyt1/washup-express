@@ -4,6 +4,16 @@ import { ApiError } from "./errors";
 import { logEvent, TICKET_SELECT } from "./customers";
 import { serializeTicket, type Row } from "./serialize";
 
+function detailAwardAmount(params: Record<string, string>): { amount: number; service: string } {
+  const fromAmount = Number(params.amount);
+  if (Number.isFinite(fromAmount) && fromAmount > 0) {
+    return { amount: fromAmount, service: params.service || params.bundle || params.summary || "detail" };
+  }
+  const detail = detailById(params.service || "");
+  if (detail) return { amount: detail.price, service: detail.id };
+  return { amount: 0, service: params.service || "detail" };
+}
+
 const STATUSES = new Set(["NEW", "IN_PROGRESS", "DONE", "OPEN"]);
 const KINDS = new Set(["supply", "alert", "detail", "save", "cancel"]);
 
@@ -80,26 +90,30 @@ export async function updateTicket(publicId: string, input: { status?: "IN_PROGR
   if (ticket.status !== status && status === "DONE") {
     const alreadyPaid = ticket.paid === true || ticket.paid === "t" || ticket.paid === 1;
     if (String(ticket.kind) === "detail" && !alreadyPaid) {
-      let serviceId = "";
+      let params: Record<string, string> = {};
       try {
-        serviceId = String((JSON.parse(String(ticket.title_params || "{}")) as { service?: string }).service || "");
+        params = JSON.parse(String(ticket.title_params || "{}")) as Record<string, string>;
       } catch {
-        serviceId = "";
+        params = {};
       }
-      const detail = detailById(serviceId);
+      const award = detailAwardAmount(params);
       const customers = await sql<Row>("select id, enrolled, tier from customers where id = $1", [ticket.customer_id]);
       const customer = customers[0];
       const enrolled = customer?.enrolled === true || customer?.enrolled === "t" || customer?.enrolled === 1;
-      if (detail && enrolled) {
+      if (award.amount > 0 && enrolled) {
         const tier = String(customer.tier) === "EXPRESS" ? "EXPRESS" : "REWARDS";
-        const points = pointsForSpend(detail.price, tier);
+        const points = pointsForSpend(award.amount, tier);
         await sql(`update customers set points = points + $2, updated_at = now() where id = $1`, [customer.id, points]);
         await sql(
           `insert into ledger_entries (id, customer_id, label_key, label_params, points) values ($1, $2, 'ledger.detail', $3, $4)`,
           [
             newId(),
             customer.id,
-            JSON.stringify({ service: detail.id, amount: String(detail.price), mult: tier === "EXPRESS" ? "2" : "1" }),
+            JSON.stringify({
+              service: award.service,
+              amount: String(award.amount),
+              mult: tier === "EXPRESS" ? "2" : "1",
+            }),
             points,
           ],
         );
