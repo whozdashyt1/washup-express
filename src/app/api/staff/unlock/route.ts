@@ -7,17 +7,17 @@ import { guardGuess, noteGuessFailure, noteGuessSuccess } from "@/server/throttl
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  code: z.string().trim().min(1).max(200),
+  code: z.string().trim().min(16).max(200),
 });
 
 export async function POST(request: Request) {
   try {
     const body = schema.parse(await readJson(request));
+    await guardGuess("booth", request, 5);
     const secret = boothToken();
     if (!secret) throw new ApiError(503, "BOOTH_UNCONFIGURED");
     if (!codesMatch(body.code, secret)) {
-      await guardGuess("booth", request);
-      await noteGuessFailure("booth", request);
+      await noteGuessFailure("booth", request, 5);
       throw new ApiError(401, "STAFF_LOCKED");
     }
     await noteGuessSuccess("booth", request);

@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { departByPlate } from "@/server/bays";
+import { ApiError } from "@/server/errors";
+import { handle, readJson } from "@/server/http";
 import { recordSync, simulateReferral, simulateRenewal, simulateVisit } from "@/server/loyalty";
-import { readJson } from "@/server/http";
-import { withStaff } from "@/server/staffAuth";
+import { codesMatch, webhookToken } from "@/server/staffAuth";
+import { guardGuess, noteGuessFailure, noteGuessSuccess } from "@/server/throttle";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +15,23 @@ const schema = z.object({
   message: z.string().max(240).optional(),
 });
 
+function bearer(request: Request): string {
+  const header = request.headers.get("authorization") ?? "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() ?? "";
+}
+
 export function POST(request: Request) {
-  return withStaff(request, async () => {
+  return handle(async () => {
+    const secret = webhookToken();
+    if (!secret) throw new ApiError(503, "WEBHOOK_UNCONFIGURED");
+    await guardGuess("webhook", request, 5);
+    const presented = bearer(request);
+    if (!presented || !codesMatch(presented, secret)) {
+      await noteGuessFailure("webhook", request, 5);
+      throw new ApiError(401, "WEBHOOK_LOCKED");
+    }
+    await noteGuessSuccess("webhook", request);
     const body = schema.parse(await readJson(request));
     const input = { customerSlug: body.customerSlug, plate: body.plate, source: "webhook", message: body.message };
     if (body.type === "depart") {

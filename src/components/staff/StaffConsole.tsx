@@ -135,7 +135,7 @@ export function StaffConsole() {
     setError("");
     setNotice("");
     try {
-      const result = await api<{ message: string }>("/api/washassist/webhook", {
+      const result = await api<{ message: string }>("/api/washassist/simulate", {
         method: "POST",
         body: JSON.stringify({ type, plate: plate.trim().toUpperCase() }),
       });
@@ -159,7 +159,7 @@ export function StaffConsole() {
 
   function gateMessage(code: string, wrong: string): string {
     if (code === "TOO_MANY_ATTEMPTS") return lang === "es" ? "Demasiados intentos. Espera unos minutos." : "Too many attempts. Wait a few minutes and try again.";
-    if (code === "BOOTH_UNCONFIGURED") return lang === "es" ? "El código del puesto todavía no está en App Secrets." : "Booth code isn't configured in App Secrets yet";
+    if (code === "BOOTH_UNCONFIGURED") return lang === "es" ? "El código del puesto no está listo en App Secrets. Necesita 16 caracteres o más." : "The booth code isn't ready in App Secrets yet. It needs at least 16 characters.";
     if (code === "NEED_CODE") return lang === "es" ? "El código personal necesita 12 caracteres o más. Pide uno nuevo en gerencia." : "Personal codes need at least 12 characters. Ask the manager for a new one.";
     return wrong;
   }
@@ -231,8 +231,8 @@ export function StaffConsole() {
             <h2 className="text-base font-extrabold">{lang === "es" ? "Gerencia" : "Manager"}</h2>
             <p className="mt-1 text-xs text-slate-500">
               {lang === "es"
-                ? "Pega el valor de WASHUP_BOOTH_TOKEN, no el nombre. Julz, Josh, Tony, Orlando y Manuel ya están en la lista."
-                : "Paste the WASHUP_BOOTH_TOKEN value, not the name. Julz, Josh, Tony, Orlando, and Manuel are already on the list."}
+                ? "Pega el valor de WASHUP_BOOTH_TOKEN (16 caracteres o más), no el nombre. Julz, Josh, Tony, Orlando y Manuel ya están en la lista."
+                : "Paste the WASHUP_BOOTH_TOKEN value, at least 16 characters, not the name. Julz, Josh, Tony, Orlando, and Manuel are already on the list."}
             </p>
             {managerError ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" role="alert" data-testid="manager-error">{managerError}</p> : null}
             <div className="mt-3 flex gap-2">
@@ -241,7 +241,7 @@ export function StaffConsole() {
                 {showBooth ? (lang === "es" ? "Ocultar" : "Hide") : lang === "es" ? "Ver" : "Show"}
               </button>
             </div>
-            <button type="submit" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.trim().length < 1} data-testid="booth-unlock">
+            <button type="submit" className="btn-ghost mt-3 w-full" disabled={!checked || busyId === "booth" || boothCode.trim().length < 16} data-testid="booth-unlock">
               {lang === "es" ? "Abrir gerencia" : "Open manager"}
             </button>
           </form>

@@ -3,6 +3,7 @@ import { loanItem } from "./bays";
 import { formatLocation, formatTicketTitle } from "@/lib/copy";
 import { newId, sql, withTransaction } from "./db";
 import { ApiError } from "./errors";
+import { guardOrder, noteOrder } from "./throttle";
 import { code, customerLabel, getCustomer, logEvent, nextPublicId, ownedCustomer, storedPublicId } from "./customers";
 import type { Row } from "./serialize";
 
@@ -52,6 +53,9 @@ export async function placeOrder(
     | ({ type: "alert"; issue: AlertId } & Profile)
     | ({ type: "detail"; serviceId: DetailId } & Profile),
 ) {
+  const existing = await ownedCustomer(owner, persona);
+  if (!existing) throw new ApiError(404, "NOT_FOUND");
+  await guardOrder(String(existing.id));
   const customer = await applyProfile(owner, persona, order);
   if (order.type === "detail" && customer.is_parked !== true) {
     if (!text(customer, "vehicle_make").trim() || !text(customer, "vehicle_color").trim()) {
@@ -132,6 +136,7 @@ export async function placeOrder(
     payload: { publicId: visibleId, kind },
   });
 
+  await noteOrder(String(customer.id));
   return { customer: await getCustomer(owner, persona), publicId: visibleId, pointsAwarded };
 }
 

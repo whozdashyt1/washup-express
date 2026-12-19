@@ -7,6 +7,7 @@ const en = {
   resetDemo: "Reset demo",
   viewing: "Viewing",
   langName: "Language",
+  errTooMany: "Too many requests. Wait a few minutes and try again.",
   themeName: "Appearance",
   themeLight: "Light",
   themeDark: "Dark",
@@ -152,7 +153,7 @@ const en = {
   tunnel: "+ Tunnel Visit",
   renewal: "+ Monthly Renewal",
   referral: "+ Referral Bonus",
-  webhookNote: "These buttons call the WashAssist webhook endpoint — the same path a live tunnel controller can use later.",
+  webhookNote: "These buttons record a visit, renewal, or referral for the plate above. A tunnel controller can send the same events to the webhook with the separate visit code.",
   rulesTitle: "Live Loyalty & Retention Rule Monitor",
   tierRules: "Tier & Earning Rules",
   saveRules: "Annual Save Offer Usage (1x / 365 days each)",
@@ -195,6 +196,7 @@ const es: Record<keyof typeof en, string> = {
   resetDemo: "Reiniciar demo",
   viewing: "Viendo",
   langName: "Idioma",
+  errTooMany: "Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo.",
   themeName: "Apariencia",
   themeLight: "Claro",
   themeDark: "Oscuro",
@@ -340,7 +342,7 @@ const es: Record<keyof typeof en, string> = {
   tunnel: "+ Visita al túnel",
   renewal: "+ Renovación mensual",
   referral: "+ Bono de referido",
-  webhookNote: "Estos botones llaman el webhook de WashAssist — el mismo camino que puede usar el controlador del túnel.",
+  webhookNote: "Estos botones registran una visita, renovación o referido de la placa de arriba. Un controlador del túnel puede enviar los mismos eventos al webhook con el código de visita aparte.",
   rulesTitle: "Monitor de reglas de lealtad y retención",
   tierRules: "Reglas de nivel y puntos",
   saveRules: "Uso anual de ofertas (1 vez / 365 días cada una)",
@@ -421,5 +423,6 @@ export function errorText(lang: Lang, code: string, extra?: { missing?: number }
   if (code === "NEED_POINTS") return t(lang, "errNeedPoints", { missing: extra?.missing ?? 0 });
   if (code === "PHONE_PLATE_REQUIRED") return t(lang, "errPhonePlate");
   if (code === "NOT_MEMBER") return t(lang, "errNotMember");
+  if (code === "TOO_MANY_ATTEMPTS") return t(lang, "errTooMany");
   return t(lang, "errGeneric");
 }
