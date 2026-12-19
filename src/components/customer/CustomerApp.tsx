@@ -28,7 +28,7 @@ type CancelState = {
 };
 
 export function CustomerApp() {
-  const { lang, setLang, ready } = usePrefs();
+  const { lang, setLang, theme, setTheme, ready } = usePrefs();
   const [tab, setTab] = useState<Tab>("home");
   const [customer, setCustomer] = useState<CustomerDTO | null>(null);
   const [error, setError] = useState("");
@@ -213,7 +213,7 @@ export function CustomerApp() {
 
   return (
     <div className="min-h-dvh" data-testid="customer-app">
-      <SiteHeader lang={lang} onLang={setLang} />
+      <SiteHeader lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
       <main className="mx-auto w-full max-w-[460px] md:px-3 md:py-6">
         <section className="flex flex-col bg-slate-50 md:h-[min(740px,calc(100dvh-8.5rem))] md:overflow-hidden md:rounded-[36px] md:border-[8px] md:border-slate-900 md:shadow-phone">
           <header className="flex items-center justify-between bg-wu-navy px-4 pb-3 pt-3 text-white md:rounded-t-[24px]">

@@ -30,9 +30,14 @@ export const viewport: Viewport = {
   themeColor: "#0B4F9C",
 };
 
+const themeBoot = `(function(){try{var t=localStorage.getItem("washup.theme");if(t==="dark"){var r=document.documentElement;r.classList.add("dark");r.style.colorScheme="dark";}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
+      </head>
       <body>
         <PwaRegister />
         {children}
