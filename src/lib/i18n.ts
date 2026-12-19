@@ -7,6 +7,7 @@ const en = {
   resetDemo: "Reset demo",
   viewing: "Viewing",
   langName: "Language",
+  errTooMany: "Too many requests. Wait a few minutes and try again.",
   themeName: "Appearance",
   themeLight: "Light",
   themeDark: "Dark",
@@ -195,6 +196,7 @@ const es: Record<keyof typeof en, string> = {
   resetDemo: "Reiniciar demo",
   viewing: "Viendo",
   langName: "Idioma",
+  errTooMany: "Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo.",
   themeName: "Apariencia",
   themeLight: "Claro",
   themeDark: "Oscuro",
@@ -421,5 +423,6 @@ export function errorText(lang: Lang, code: string, extra?: { missing?: number }
   if (code === "NEED_POINTS") return t(lang, "errNeedPoints", { missing: extra?.missing ?? 0 });
   if (code === "PHONE_PLATE_REQUIRED") return t(lang, "errPhonePlate");
   if (code === "NOT_MEMBER") return t(lang, "errNotMember");
+  if (code === "TOO_MANY_ATTEMPTS") return t(lang, "errTooMany");
   return t(lang, "errGeneric");
 }

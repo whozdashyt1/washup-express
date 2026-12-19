@@ -23,6 +23,29 @@ describe("sign-in lockout", () => {
     await clearAttempt(bucket);
     await expect(guardAttempt(bucket, 5)).resolves.toBeUndefined();
   });
+
+  it("stops a customer after twenty orders in the window", async () => {
+    const rows = await sql<{ id: string }>("select id from customers where owner_sub = $1 and persona = $2", [OWNER, "express-sarah"]);
+    const sarahId = rows[0]?.id;
+    expect(sarahId).toBeTruthy();
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await placeOrder(OWNER, "express-sarah", {
+        type: "alert",
+        issue: "towels",
+        isParked: true,
+        selectedBay: 7,
+      });
+    }
+    await expect(
+      placeOrder(OWNER, "express-sarah", {
+        type: "alert",
+        issue: "towels",
+        isParked: true,
+        selectedBay: 7,
+      }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_ATTEMPTS" });
+    await clearAttempt(`order:${sarahId}`);
+  });
 });
 
 describe("seeded wash club", () => {

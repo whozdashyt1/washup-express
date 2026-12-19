@@ -50,12 +50,12 @@ export async function clearAttempt(bucket: string): Promise<void> {
   await sql("delete from auth_attempts where bucket = $1", [bucket]);
 }
 
-export async function guardGuess(kind: string, request: Request): Promise<void> {
-  await guardAttempt(`${kind}:${clientKey(request)}`, 8);
+export async function guardGuess(kind: string, request: Request, limit = 8): Promise<void> {
+  await guardAttempt(`${kind}:${clientKey(request)}`, limit);
 }
 
-export async function noteGuessFailure(kind: string, request: Request): Promise<void> {
-  await failAttempt(`${kind}:${clientKey(request)}`, 8);
+export async function noteGuessFailure(kind: string, request: Request, limit = 8): Promise<void> {
+  await failAttempt(`${kind}:${clientKey(request)}`, limit);
 }
 
 export async function noteGuessSuccess(kind: string, request: Request): Promise<void> {
@@ -63,9 +63,21 @@ export async function noteGuessSuccess(kind: string, request: Request): Promise<
 }
 
 export async function guardSignup(request: Request): Promise<void> {
-  await guardAttempt(`signup:${clientKey(request)}`, 30);
+  await guardAttempt(`signup:${clientKey(request)}`, 8);
 }
 
-export async function noteSignup(request: Request): Promise<void> {
-  await failAttempt(`signup:${clientKey(request)}`, 30);
+export async function noteSignupFailure(request: Request): Promise<void> {
+  await failAttempt(`signup:${clientKey(request)}`, 8);
+}
+
+export async function noteSignupSuccess(request: Request): Promise<void> {
+  await clearAttempt(`signup:${clientKey(request)}`);
+}
+
+export async function guardOrder(customerId: string): Promise<void> {
+  await guardAttempt(`order:${customerId}`, 20);
+}
+
+export async function noteOrder(customerId: string): Promise<void> {
+  await failAttempt(`order:${customerId}`, 20);
 }

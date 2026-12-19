@@ -13,11 +13,11 @@ const schema = z.object({
 export async function POST(request: Request) {
   try {
     const body = schema.parse(await readJson(request));
+    await guardGuess("booth", request, 5);
     const secret = boothToken();
     if (!secret) throw new ApiError(503, "BOOTH_UNCONFIGURED");
     if (!codesMatch(body.code, secret)) {
-      await guardGuess("booth", request);
-      await noteGuessFailure("booth", request);
+      await noteGuessFailure("booth", request, 5);
       throw new ApiError(401, "STAFF_LOCKED");
     }
     await noteGuessSuccess("booth", request);
