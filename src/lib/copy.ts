@@ -6,6 +6,20 @@ const SERVICE: Record<string, Record<Lang, string>> = {
   rims: { en: "Rims Cleaning", es: "Limpieza de rines" },
   carpet: { en: "Carpet Cleaning", es: "Limpieza de alfombra" },
   headlight: { en: "Headlight Restoration", es: "Restauración de faros" },
+  "quick-vac": { en: "Quick Interior Vacuum", es: "Aspirado interior rápido" },
+  "complete-vac": { en: "Complete Interior Vacuum", es: "Aspirado interior completo" },
+  dashboard: { en: "Dashboard Refresh", es: "Refresco de tablero" },
+  cupholder: { en: "Cupholder & Console Cleaning", es: "Limpieza de portavasos y consola" },
+  "interior-windows": { en: "Interior Window Cleaning", es: "Limpieza de ventanas interiores" },
+  "floor-mats": { en: "Floor Mat Cleaning", es: "Limpieza de tapetes" },
+  "bug-removal": { en: "Bug Removal", es: "Remoción de insectos" },
+  "wheel-tire": { en: "Wheel & Tire Hand Detail", es: "Detalle a mano de rines y llantas" },
+  "door-panel": { en: "Door Panel Wipe-Down", es: "Limpieza de paneles de puerta" },
+  "trunk-vac": { en: "Trunk Vacuum", es: "Aspirado de cajuela" },
+  "quick-splash-refresh": { en: "Quick Splash Refresh", es: "Quick Splash Refresh" },
+  "shine-go-touch": { en: "Shine & Go Touch", es: "Shine & Go Touch" },
+  "deluxe-detail-boost": { en: "Deluxe Detail Boost", es: "Deluxe Detail Boost" },
+  "ultimate-washup-refresh": { en: "Ultimate WashUp Refresh", es: "Ultimate WashUp Refresh" },
 };
 
 const SERVICE_DESC: Record<string, Record<Lang, string>> = {
@@ -24,6 +38,38 @@ const SERVICE_DESC: Record<string, Record<Lang, string>> = {
   headlight: {
     en: "Clarity polish & UV sealant",
     es: "Pulido de claridad y sellador UV",
+  },
+  "quick-vac": {
+    en: "Fast cabin vacuum — $7.99 launch with any wash",
+    es: "Aspirado rápido de cabina — $7.99 de lanzamiento con cualquier lavado",
+  },
+  "complete-vac": {
+    en: "Full cabin vacuum including seats and floors",
+    es: "Aspirado completo de cabina, asientos y pisos",
+  },
+  dashboard: {
+    en: "Wipe and refresh dash surfaces",
+    es: "Limpieza y refresco del tablero",
+  },
+  cupholder: {
+    en: "Cupholders, console, and high-touch spots",
+    es: "Portavasos, consola y puntos de contacto",
+  },
+  "interior-windows": {
+    en: "Interior glass streak-free clean",
+    es: "Vidrios interiores sin rayas",
+  },
+  "floor-mats": {
+    en: "Remove, clean, and return floor mats",
+    es: "Retira, limpia y coloca los tapetes",
+  },
+  "bug-removal": {
+    en: "Front bumper and grill bug cleanup",
+    es: "Limpieza de insectos en defensa y parrilla",
+  },
+  "wheel-tire": {
+    en: "Hand clean wheels and dress tires",
+    es: "Limpieza a mano de rines y brillo de llantas",
   },
 };
 
@@ -193,7 +239,12 @@ export function formatTicketTitle(lang: Lang, key: string, params: Record<string
   if (key === "ticket.alert") {
     return lang === "es" ? `Alerta: ${alertName(params.issue || "", lang)}` : `Alert: ${alertName(params.issue || "", lang)}`;
   }
-  if (key === "ticket.detail") return serviceName(params.service || "", lang);
+  if (key === "ticket.detail") {
+    if (params.summary) {
+      return lang === "es" ? `Detail Your Way: ${params.summary}` : `Detail Your Way: ${params.summary}`;
+    }
+    return serviceName(params.service || "", lang);
+  }
   if (key === "ticket.save") {
     const title = presentOffer(offerFromParams(params), lang).title;
     return lang === "es" ? `Retención exitosa: ${title}` : `Retention Save: ${title}`;

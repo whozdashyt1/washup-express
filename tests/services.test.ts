@@ -7,12 +7,32 @@ import { acceptRetention, confirmCancellation, declineRetention, startRetention 
 import { seed } from "@/server/seed";
 import { clearDoneTickets, listTickets, updateTicket } from "@/server/tickets";
 import { ApiError } from "@/server/errors";
+import { boothToken, matchBoothCode, normalizeBoothInput } from "@/server/staffAuth";
 import { clearAttempt, failAttempt, guardAttempt } from "@/server/throttle";
 
 const OWNER = "user:test";
 
 beforeEach(async () => {
   await seed(OWNER);
+});
+
+describe("booth unlock codes", () => {
+  it("only accepts WASHUP_BOOTH_TOKEN and cleans pasted values", () => {
+    const previous = process.env.WASHUP_BOOTH_TOKEN;
+    delete process.env.WASHUP_BOOTH_TOKEN;
+    expect(boothToken()).toBe("");
+    expect(matchBoothCode("washup-manager-01")).toBeNull();
+    process.env.WASHUP_BOOTH_TOKEN = '  "custom-booth-code" \n';
+    expect(boothToken()).toBe("custom-booth-code");
+    expect(normalizeBoothInput('\n"custom-booth-code"\r')).toBe("custom-booth-code");
+    expect(matchBoothCode("custom-booth-code")).toBe("custom-booth-code");
+    expect(matchBoothCode(' "custom-booth-code" ')).toBe("custom-booth-code");
+    expect(matchBoothCode("wrong-booth-code!!")).toBeNull();
+    process.env.WASHUP_BOOTH_TOKEN = "short";
+    expect(boothToken()).toBe("");
+    if (previous === undefined) delete process.env.WASHUP_BOOTH_TOKEN;
+    else process.env.WASHUP_BOOTH_TOKEN = previous;
+  });
 });
 
 describe("sign-in lockout", () => {
@@ -132,17 +152,25 @@ describe("orders and dispatch", () => {
   it("creates a detail request and awards points only after staff completes it", async () => {
     const detail = await placeOrder(OWNER, "express-sarah", {
       type: "detail",
-      serviceId: "rims",
+      bundleId: "deluxe-detail-boost",
+      addonIds: ["bug-removal"],
       isParked: true,
       selectedBay: 7,
     });
     expect(detail.pointsAwarded).toBe(0);
     expect(detail.customer.points).toBe(1420);
+    const queued = await listTickets({ kind: "detail" });
+    const detailTicket = queued.tickets.find((item) => item.publicId === detail.publicId);
+    expect(detailTicket?.priceLabel).toBe("$42.99");
+    expect(detailTicket?.titleParams.summary).toContain("Deluxe Detail Boost");
+    expect(detailTicket?.titleParams.summary).toContain("Bug Removal");
+    expect(detailTicket?.titleParams.amount).toBe("42.99");
     const staff = await sql<{ id: string }>("select id from staff_members where name = $1", ["Josh"]);
     await updateTicket(detail.publicId, { status: "IN_PROGRESS", assigneeId: staff[0].id });
     await updateTicket(detail.publicId, { status: "DONE" });
     const after = await getCustomer(OWNER, "express-sarah");
-    expect(after?.points).toBe(1720);
+    // Member: Deluxe $33.99 + Bug Removal $9.00 = $42.99 → 860 Express points
+    expect(after?.points).toBe(2280);
     const supply = await placeOrder(OWNER, "express-sarah", {
       type: "supply",
       supplyId: "fragrance",
@@ -157,7 +185,7 @@ describe("orders and dispatch", () => {
     await expect(
       placeOrder(OWNER, "express-sarah", {
         type: "detail",
-        serviceId: "carpet",
+        addonIds: ["floor-mats"],
         isParked: false,
         selectedBay: 7,
         vehicleMake: " ",
