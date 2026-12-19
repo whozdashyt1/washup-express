@@ -54,7 +54,7 @@ export function HomePanel({
                 {t(lang, "plateLine")}: {customer.plate || "—"} • {express ? `${t(lang, "statusWord")}: ${membershipLabel(lang, customer.membershipStatus)}` : t(lang, "payPerWash")}
               </div>
             </div>
-            <div className="shrink-0 rounded-xl bg-white p-1.5 text-center text-slate-900">
+            <div className="qr-tile shrink-0 rounded-xl bg-white p-1.5 text-center text-slate-900">
               <QrMark />
               <div className="text-[10px] font-bold">{t(lang, "scan")}</div>
             </div>

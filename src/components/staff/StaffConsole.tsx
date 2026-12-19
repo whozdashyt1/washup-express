@@ -21,7 +21,7 @@ function kindClass(kind: TicketKind): string {
 }
 
 export function StaffConsole() {
-  const { lang, setLang, ready } = usePrefs();
+  const { lang, setLang, theme, setTheme, ready } = usePrefs();
   const [plate, setPlate] = useState("");
   const [tickets, setTickets] = useState<TicketDTO[]>([]);
   const [openCount, setOpenCount] = useState(0);
@@ -196,7 +196,7 @@ export function StaffConsole() {
 
   return (
     <div className="min-h-dvh" data-testid="staff-console">
-      <SiteHeader lang={lang} onLang={setLang} />
+      <SiteHeader lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
       {!checked || !onDuty ? (
         <main className="mx-auto grid max-w-3xl gap-3 px-3 py-8 sm:grid-cols-2">
           <form
@@ -258,7 +258,7 @@ export function StaffConsole() {
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
-                <h1 className="flex items-center gap-2 text-base font-extrabold text-slate-950">
+                <h1 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
                   <span className="pulse-ring inline-block h-2.5 w-2.5 rounded-full bg-wu-green" />
                   {t(lang, "staffTitle")}
                 </h1>

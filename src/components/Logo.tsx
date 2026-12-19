@@ -9,7 +9,7 @@ export function Wordmark({ className = "h-11 sm:h-12", badge = false }: { classN
     />
   );
   if (!badge) return image;
-  return <span className="inline-flex items-center rounded-xl bg-white/95 px-2.5 py-1 shadow-sm">{image}</span>;
+  return <span className="logo-badge inline-flex items-center rounded-xl px-2.5 py-1 shadow-sm">{image}</span>;
 }
 
 export function WashMark() {
